@@ -12,6 +12,7 @@ public record GameRequestDto(
         @NotBlank(message = "no puede estar vacía.")
         @Size(max = 1000, message = "no puede superar los 1000 caracteres.")
         String description,
+        @NotBlank(message = "no puede estar vacío.")
         @Size(max = 80, message = "no puede superar los 80 caracteres.")
         String genre,
         @NotNull(message = "selecciona una plataforma válida.")

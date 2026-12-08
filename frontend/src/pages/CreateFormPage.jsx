@@ -141,7 +141,7 @@ export default function CreateFormPage() {
       return
     }
     if (questions.length === 0) {
-      setError('Selecciona un juego y agrega al menos una pregunta.')
+      setError('Agrega al menos una pregunta al formulario.')
       return
     }
     const emptyQuestionIndexes = questions
@@ -151,9 +151,20 @@ export default function CreateFormPage() {
       setError(`Completa el texto de la(s) pregunta(s): ${emptyQuestionIndexes.join(', ')}.`)
       return
     }
+    const invalidQuestionIndexes = questions
+      .map((question, index) => questionTypes.some((type) => type.value === question.questionType) ? null : index + 1)
+      .filter((index) => index !== null)
+    if (invalidQuestionIndexes.length) {
+      setError(`Selecciona un tipo de respuesta válido para la(s) pregunta(s): ${invalidQuestionIndexes.join(', ')}.`)
+      return
+    }
     setSaving(true)
     try {
-      await createForm(gameId, { title, description, questions })
+      await createForm(gameId, {
+        title: title.trim(),
+        description: description.trim(),
+        questions: questions.map((question) => ({ ...question, questionText: question.questionText.trim() })),
+      })
       navigate('/catalog')
     } catch (requestError) {
       setError(requestError.message)

@@ -2,11 +2,12 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { getCurrentUser } from '../services/AuthService'
 import UpdateGameVersionModal from '../components/UpdateGameVersionModal'
+import ConfirmDeleteGameModal from '../components/ConfirmDeleteGameModal'
 import ConfirmStatusModal from '../components/ConfirmStatusModal'
 import GameCover from '../components/GameCover'
 import GameDetailModal from '../components/GameDetailModal'
 import { useToast } from '../contexts/ToastContext'
-import { downloadGame, getGames, updateGameStatus } from '../services/GameService'
+import { deleteGame as deleteGameRequest, downloadGame, getGames, updateGameStatus } from '../services/GameService'
 import { validateOfficialUrl } from '../services/validation'
 import '../styles/CatalogPage.css'
 
@@ -42,6 +43,8 @@ export default function CatalogPage() {
   const [platform, setPlatform] = useState('')
   const [status, setStatus] = useState('')
   const [updatingGame, setUpdatingGame] = useState(null)
+  const [deletingGame, setDeletingGame] = useState(null)
+  const [deletingId, setDeletingId] = useState(null)
   const [statusUpdatingId, setStatusUpdatingId] = useState(null)
   const [selectedGame, setSelectedGame] = useState(null)
   const [finalizingGame, setFinalizingGame] = useState(null)
@@ -53,6 +56,7 @@ export default function CatalogPage() {
   useEffect(() => {
     let active = true
     setLoading(true)
+    setError('')
     getGames({ search, platform, status })
       .then((data) => {
         if (active) {
@@ -113,6 +117,23 @@ export default function CatalogPage() {
     }
   }
 
+  async function confirmGameDeletion() {
+    if (!deletingGame) return
+    setError('')
+    setDeletingId(deletingGame.id)
+    try {
+      await deleteGameRequest(deletingGame.id)
+      setGames((current) => current.filter((game) => game.id !== deletingGame.id))
+      setSelectedGame((current) => current?.id === deletingGame.id ? null : current)
+      setDeletingGame(null)
+      notify(`Juego ${deletingGame.title} eliminado.`)
+    } catch (requestError) {
+      setError(requestError.message)
+    } finally {
+      setDeletingId(null)
+    }
+  }
+
   async function handleDownload(game) {
     if (game.status !== 'EN_PLAYTESTING' && !(user?.role === 'CREATOR' && user.username === game.creatorUsername)) {
       return
@@ -120,7 +141,7 @@ export default function CatalogPage() {
     setError('')
     setDownloadingId(game.id)
     try {
-      const { blob, filename } = await downloadGame(game.id)
+      const { blob, filename } = await downloadGame(game.id, game)
       const url = URL.createObjectURL(blob)
       const link = document.createElement('a')
       link.href = url
@@ -175,7 +196,11 @@ export default function CatalogPage() {
       {error && <p className="error-message">{error}</p>}
       {loading && <p className="status-message">Cargando juegos...</p>}
       {!loading && !error && games.length === 0 && (
-        <p className="status-message">Todavía no hay prototipos publicados.</p>
+        <p className="status-message">
+          {search.trim() || platform || status
+            ? 'No se encontraron prototipos con esos criterios de búsqueda.'
+            : 'Todavía no hay prototipos publicados.'}
+        </p>
       )}
       <section className="game-grid">
         {games.map((game) => (
@@ -261,6 +286,17 @@ export default function CatalogPage() {
                 )}
                 <Link className="button secondary full-width" to={`/dashboard/${game.id}`}>Ver Dashboard de Métricas</Link>
                 <button type="button" className="button secondary full-width" onClick={() => setUpdatingGame(game)}>Actualizar versión</button>
+                <button
+                  type="button"
+                  className="button delete-game-button full-width"
+                  onClick={() => {
+                    setError('')
+                    setDeletingGame(game)
+                  }}
+                  disabled={deletingId === game.id}
+                >
+                  Eliminar juego
+                </button>
               </>
             )}
           </article>
@@ -271,9 +307,24 @@ export default function CatalogPage() {
           game={updatingGame}
           onClose={() => setUpdatingGame(null)}
           onUpdated={(updatedGame) => {
-            setGames((current) => current.map((game) => game.id === updatedGame.id ? updatedGame : game))
+            const refreshedGame = { ...updatedGame, coverUpdatedAt: Date.now() }
+            setGames((current) => current.map((game) => game.id === refreshedGame.id ? refreshedGame : game))
             setUpdatingGame(null)
             notify(`Versión de ${updatedGame.title} actualizada a ${updatedGame.version}.`)
+          }}
+        />
+      )}
+      {deletingGame && (
+        <ConfirmDeleteGameModal
+          game={deletingGame}
+          error={error}
+          submitting={deletingId === deletingGame.id}
+          onConfirm={confirmGameDeletion}
+          onClose={() => {
+            if (deletingId !== deletingGame.id) {
+              setDeletingGame(null)
+              setError('')
+            }
           }}
         />
       )}

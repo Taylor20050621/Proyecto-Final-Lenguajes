@@ -13,6 +13,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -63,12 +64,18 @@ public class GameController {
     @PutMapping(value = {"/{id}/update-file", "/{id}/version"}, consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public GameResponseDto updateFile(
             @PathVariable Long id,
-            @RequestParam String version,
+            @RequestParam(required = false) String version,
             @RequestParam(value = "releaseNotes", required = false) String releaseNotes,
-            @RequestPart("file") MultipartFile file,
+            @RequestPart(value = "file", required = false) MultipartFile file,
             @RequestPart(value = "coverImage", required = false) MultipartFile coverImage,
             Authentication authentication) {
         return gameService.updateFile(id, version, releaseNotes, file, coverImage, authentication.getName());
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> delete(@PathVariable Long id, Authentication authentication) {
+        gameService.delete(id, authentication.getName());
+        return ResponseEntity.noContent().build();
     }
 
     @PatchMapping("/{id}/status")

@@ -24,7 +24,7 @@ public class Question {
     @JoinColumn(name = "form_id", nullable = false)
     private Form form;
 
-    @Column(name = "question_text", nullable = false)
+    @Column(name = "question_text", nullable = false, columnDefinition = "TEXT")
     private String questionText;
 
     @Enumerated(EnumType.STRING)

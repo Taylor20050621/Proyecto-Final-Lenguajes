@@ -3,13 +3,37 @@ import { getCurrentUser, getMyNotifications, getMyProfile, getUnreadNotification
 import { useEffect, useState } from 'react'
 import '../styles/Navbar.css'
 
+function ThemeToggleButton({ theme, onToggle, mobile = false }) {
+  const nextThemeLabel = theme === 'light' ? 'Cambiar a modo oscuro' : 'Cambiar a modo claro'
+  return (
+    <button
+      type="button"
+      className={`theme-toggle ${mobile ? 'mobile-theme-toggle' : 'desktop-theme-toggle'}`}
+      title={nextThemeLabel}
+      aria-label={nextThemeLabel}
+      onClick={onToggle}
+    >
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        {theme === 'light'
+          ? <path d="M20.2 15.7A8.5 8.5 0 0 1 8.3 3.8 8.5 8.5 0 1 0 20.2 15.7Z" />
+          : <><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42" /></>}
+      </svg>
+    </button>
+  )
+}
+
 export default function Navbar() {
   const location = useLocation()
   const authenticated = isAuthenticated()
   const [user, setUser] = useState(getCurrentUser())
   const [notifications, setNotifications] = useState([])
   const [menuOpen, setMenuOpen] = useState(false)
+  const [theme, setTheme] = useState('light')
   const unreadNotifications = getUnreadNotifications(notifications)
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme)
+  }, [theme])
 
   useEffect(() => {
     setMenuOpen(false)
@@ -45,6 +69,11 @@ export default function Navbar() {
       <div className="navbar-inner">
         <Link className="brand" to="/">Playtesting<span>.</span></Link>
         <div className="navbar-mobile-controls">
+          <ThemeToggleButton
+            theme={theme}
+            mobile
+            onToggle={() => setTheme((current) => current === 'light' ? 'dark' : 'light')}
+          />
           {authenticated && (
             <span className="user-badge mobile-user-badge">
               {user?.username || 'Usuario'} {user?.role === 'TESTER' && <strong>{user?.points ?? 0} pts</strong>} <strong>{user?.role || 'TESTER'}</strong>
@@ -79,6 +108,10 @@ export default function Navbar() {
             <span className="user-badge">
               {user?.username || 'Usuario'} {user?.role === 'TESTER' && <strong>{user?.points ?? 0} pts</strong>} <strong>{user?.role || 'TESTER'}</strong>
             </span>
+            <ThemeToggleButton
+              theme={theme}
+              onToggle={() => setTheme((current) => current === 'light' ? 'dark' : 'light')}
+            />
             <button type="button" className="nav-logout" onClick={logout}>Cerrar Sesión</button>
           </nav>
         ) : (
@@ -93,6 +126,10 @@ export default function Navbar() {
             <nav className="public-actions" aria-label="Acceso a la cuenta">
               <Link to="/login" onClick={() => setMenuOpen(false)}>Ingresar</Link>
               <Link className="button primary" to="/register" onClick={() => setMenuOpen(false)}>Registrarse</Link>
+              <ThemeToggleButton
+                theme={theme}
+                onToggle={() => setTheme((current) => current === 'light' ? 'dark' : 'light')}
+              />
             </nav>
           </div>
         )}

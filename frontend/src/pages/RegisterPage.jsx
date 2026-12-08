@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { register } from '../services/AuthService'
+import { isValidEmail } from '../services/validation'
 import '../styles/Forms.css'
 
 export default function RegisterPage() {
@@ -27,7 +28,11 @@ export default function RegisterPage() {
       setError('El nombre de usuario debe tener entre 3 y 50 caracteres.')
       return
     }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    if (email.length > 255) {
+      setError('El correo electrónico no puede superar los 255 caracteres.')
+      return
+    }
+    if (!isValidEmail(email)) {
       setError('Ingresa un correo electrónico válido.')
       return
     }
@@ -81,7 +86,7 @@ export default function RegisterPage() {
             </button>
           </div>
           <label htmlFor="role">Quiero participar como</label>
-          <select id="role" name="role" value={form.role} onChange={updateField}>
+          <select id="role" name="role" value={form.role} onChange={updateField} required>
             <option value="TESTER">Playtester</option>
             <option value="CREATOR">Creador</option>
           </select>

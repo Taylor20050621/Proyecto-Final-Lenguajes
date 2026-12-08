@@ -8,4 +8,5 @@ public interface FormRepository extends JpaRepository<Form, Long> {
 
     Optional<Form> findByGameIdAndActiveTrue(Long gameId);
 
+    void deleteByGameId(Long gameId);
 }

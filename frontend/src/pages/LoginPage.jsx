@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { login } from '../services/AuthService'
+import { isValidEmail } from '../services/validation'
 import '../styles/Forms.css'
 
 export default function LoginPage() {
@@ -22,8 +23,21 @@ export default function LoginPage() {
       setError('Ingresa tu usuario o correo electrónico y tu contraseña.')
       return
     }
-    if (identifier.includes('@') && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(identifier)) {
-      setError('Ingresa un correo electrónico válido.')
+    if (identifier.includes('@')) {
+      if (identifier.length > 255) {
+        setError('El correo electrónico no puede superar los 255 caracteres.')
+        return
+      }
+      if (!isValidEmail(identifier)) {
+        setError('Ingresa un correo electrónico válido.')
+        return
+      }
+    } else if (identifier.length < 3 || identifier.length > 50) {
+      setError('El nombre de usuario debe tener entre 3 y 50 caracteres.')
+      return
+    }
+    if (form.password.length > 72) {
+      setError('La contraseña no puede superar los 72 caracteres.')
       return
     }
     setLoading(true)
@@ -45,10 +59,10 @@ export default function LoginPage() {
         <p className="muted">Ingresa para continuar con tus playtests.</p>
         <form noValidate onSubmit={handleSubmit}>
           <label htmlFor="identifier">Usuario o email</label>
-          <input id="identifier" name="identifier" value={form.identifier} onChange={updateField} autoComplete="username" required />
+          <input id="identifier" name="identifier" value={form.identifier} onChange={updateField} maxLength="255" autoComplete="username" required />
           <label htmlFor="password">Contraseña</label>
           <div className="password-field">
-            <input id="password" name="password" type={showPassword ? 'text' : 'password'} value={form.password} onChange={updateField} autoComplete="current-password" required />
+            <input id="password" name="password" type={showPassword ? 'text' : 'password'} value={form.password} maxLength="72" onChange={updateField} autoComplete="current-password" required />
             <button type="button" className="password-toggle" onClick={() => setShowPassword((current) => !current)} aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}>
               {showPassword ? (
                 <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

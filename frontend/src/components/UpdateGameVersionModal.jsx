@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { updateGameFile } from '../services/GameService'
-import { isValidVersion, validateCoverFile, validatePrototypeFile } from '../services/validation'
+import { validateVersionUpdate } from '../services/validation'
 
 export default function UpdateGameVersionModal({ game, onClose, onUpdated }) {
   const [version, setVersion] = useState(game.version || '1.0')
@@ -13,26 +13,16 @@ export default function UpdateGameVersionModal({ game, onClose, onUpdated }) {
   async function handleSubmit(event) {
     event.preventDefault()
     setError('')
-    if (!file) {
-      setError(validatePrototypeFile(file))
-      return
-    }
-    if (!version.trim() || !isValidVersion(version)) {
-      setError('Ingresa una versión válida, por ejemplo 1.0 o v1.2.')
-      return
-    }
-    if (version.trim().length > 20 || releaseNotes.length > 1000) {
-      setError('La versión no puede superar los 20 caracteres y las notas no pueden superar los 1000 caracteres.')
-      return
-    }
-    const fileError = validatePrototypeFile(file)
-    if (fileError) {
-      setError(fileError)
-      return
-    }
-    const coverError = validateCoverFile(coverImage)
-    if (coverError) {
-      setError(coverError)
+    const validationError = validateVersionUpdate({
+      file,
+      coverImage,
+      version,
+      releaseNotes,
+      originalVersion: game.version,
+      originalReleaseNotes: game.releaseNotes,
+    })
+    if (validationError) {
+      setError(validationError)
       return
     }
     setSaving(true)
@@ -64,7 +54,6 @@ export default function UpdateGameVersionModal({ game, onClose, onUpdated }) {
             type="file"
             accept=".exe,.zip,.rar,.7z,.apk,.pdf"
             onChange={(event) => setFile(event.target.files[0] || null)}
-            required
           />
           <label htmlFor="updated-cover-image">Actualizar imagen de portada (JPG, PNG, WebP)</label>
           <input

@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { getMyNotifications, getMyProfile, markNotificationsAsRead } from '../services/AuthService'
-import { getGameCoverUrl, getGames } from '../services/GameService'
+import ConfirmDeleteGameModal from '../components/ConfirmDeleteGameModal'
+import UpdateGameVersionModal from '../components/UpdateGameVersionModal'
+import { useToast } from '../contexts/ToastContext'
+import { deleteGame as deleteGameRequest, getGameCoverUrl, getGames } from '../services/GameService'
 import { getFeedbackSummary } from '../services/FormService'
 import '../styles/ProfilePage.css'
 
@@ -91,7 +94,12 @@ export default function ProfilePage() {
   const [creatorGames, setCreatorGames] = useState([])
   const [creatorLoading, setCreatorLoading] = useState(false)
   const [creatorError, setCreatorError] = useState('')
+  const [gameActionError, setGameActionError] = useState('')
+  const [updatingGame, setUpdatingGame] = useState(null)
+  const [deletingGame, setDeletingGame] = useState(null)
+  const [deletingGameId, setDeletingGameId] = useState(null)
   const navigate = useNavigate()
+  const notify = useToast()
 
   useEffect(() => {
     let active = true
@@ -138,6 +146,26 @@ export default function ProfilePage() {
       active = false
     }
   }, [])
+
+  async function confirmGameDeletion() {
+    if (!deletingGame) return
+    setGameActionError('')
+    setDeletingGameId(deletingGame.id)
+    try {
+      await deleteGameRequest(deletingGame.id)
+      setCreatorGames((current) => current.filter((game) => game.id !== deletingGame.id))
+      setProfile((current) => ({
+        ...current,
+        gamesPublished: Math.max(0, Number(current.gamesPublished || 0) - 1),
+      }))
+      setDeletingGame(null)
+      notify(`Juego ${deletingGame.title} eliminado.`)
+    } catch (requestError) {
+      setGameActionError(requestError.message)
+    } finally {
+      setDeletingGameId(null)
+    }
+  }
 
   const isCreator = profile?.role === 'CREATOR'
   const platformsTested = profile?.platformsTested || []
@@ -343,7 +371,7 @@ export default function ProfilePage() {
                   <article className="created-game-card" key={game.id}>
                     <div className="created-game-cover">
                       {game.hasCoverImage ? (
-                        <img src={getGameCoverUrl(game.id)} alt={`Portada de ${game.title}`} />
+                        <img src={getGameCoverUrl(game.id, game.coverUpdatedAt)} alt={`Portada de ${game.title}`} />
                       ) : (
                         <span className="created-game-cover-placeholder" aria-hidden="true">
                           <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="1.8">
@@ -366,6 +394,24 @@ export default function ProfilePage() {
                     <div className="created-game-actions">
                       <span className="created-game-evaluations">{game.feedbackSummary?.totalResponses ?? '—'} evaluaciones</span>
                       <Link className="created-game-dashboard" to={`/dashboard/${game.id}`}>Ver Dashboard <span aria-hidden="true">→</span></Link>
+                      <button
+                        type="button"
+                        className="button secondary created-game-action-button"
+                        onClick={() => setUpdatingGame(game)}
+                      >
+                        Actualizar versión
+                      </button>
+                      <button
+                        type="button"
+                        className="button delete-game-button created-game-action-button"
+                        onClick={() => {
+                          setGameActionError('')
+                          setDeletingGame(game)
+                        }}
+                        disabled={deletingGameId === game.id}
+                      >
+                        Eliminar juego
+                      </button>
                     </div>
                   </article>
                 ))}
@@ -478,6 +524,34 @@ export default function ProfilePage() {
             )}
           </section>
         </>
+      )}
+      {updatingGame && (
+        <UpdateGameVersionModal
+          game={updatingGame}
+          onClose={() => setUpdatingGame(null)}
+          onUpdated={(updatedGame) => {
+            const refreshedGame = { ...updatedGame, coverUpdatedAt: Date.now() }
+            setCreatorGames((current) => current.map((game) => game.id === refreshedGame.id
+              ? { ...game, ...refreshedGame }
+              : game))
+            setUpdatingGame(null)
+            notify(`Versión de ${updatedGame.title} actualizada a ${updatedGame.version}.`)
+          }}
+        />
+      )}
+      {deletingGame && (
+        <ConfirmDeleteGameModal
+          game={deletingGame}
+          error={gameActionError}
+          submitting={deletingGameId === deletingGame.id}
+          onConfirm={confirmGameDeletion}
+          onClose={() => {
+            if (deletingGameId !== deletingGame.id) {
+              setDeletingGame(null)
+              setGameActionError('')
+            }
+          }}
+        />
       )}
     </main>
   )

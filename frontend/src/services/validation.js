@@ -3,6 +3,10 @@ const MAX_COVER_SIZE = 10 * 1024 * 1024
 const PROTOTYPE_EXTENSIONS = new Set(['exe', 'zip', 'rar', '7z', 'apk', 'pdf'])
 const COVER_EXTENSIONS = new Set(['jpg', 'jpeg', 'png', 'webp'])
 
+export function isValidEmail(email) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim())
+}
+
 function getExtension(file) {
   return file?.name?.split('.').pop()?.toLowerCase() || ''
 }
@@ -30,6 +34,36 @@ export function validateCoverFile(file) {
 
 export function isValidVersion(version) {
   return /^v?\d+(?:\.\d+){1,2}$/i.test(version.trim())
+}
+
+function normalizeVersion(version) {
+  const parts = String(version || '').trim().replace(/^v/i, '').split('.').map((part) => Number(part))
+  while (parts.length > 1 && parts[parts.length - 1] === 0) parts.pop()
+  return parts.join('.')
+}
+
+export function validateVersionUpdate({
+  file,
+  coverImage,
+  version,
+  releaseNotes,
+  originalVersion,
+  originalReleaseNotes,
+}) {
+  if (!file && !coverImage
+      && normalizeVersion(version) === normalizeVersion(originalVersion)
+      && releaseNotes.trim() === String(originalReleaseNotes || '').trim()) {
+    return 'Debes seleccionar un nuevo archivo, una nueva imagen de portada o modificar los datos de la versión.'
+  }
+  if (!version.trim() || !isValidVersion(version)) {
+    return 'Ingresa una versión válida, por ejemplo 1.0 o v1.2.'
+  }
+  if (version.trim().length > 20 || releaseNotes.length > 1000) {
+    return 'La versión no puede superar los 20 caracteres y las notas no pueden superar los 1000 caracteres.'
+  }
+  const fileError = file ? validatePrototypeFile(file) : ''
+  if (fileError) return fileError
+  return coverImage ? validateCoverFile(coverImage) : ''
 }
 
 export function validateOfficialUrl(value) {

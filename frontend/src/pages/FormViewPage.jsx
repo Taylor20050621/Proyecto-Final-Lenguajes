@@ -19,20 +19,19 @@ export default function FormViewPage() {
   const [answers, setAnswers] = useState({})
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
-  const [formUnavailable, setFormUnavailable] = useState(false)
   const [saving, setSaving] = useState(false)
   const [hoveredRatings, setHoveredRatings] = useState({})
   const notify = useToast()
 
   useEffect(() => {
     setLoading(true)
-    setFormUnavailable(false)
     setError('')
+    setAnswers({})
+    setHoveredRatings({})
     getFormByGameId(gameId)
       .then(setForm)
       .catch((requestError) => {
         setForm(null)
-        setFormUnavailable(true)
         setError(requestError.message)
       })
       .finally(() => setLoading(false))
@@ -82,16 +81,23 @@ export default function FormViewPage() {
       setError(parts.join(' '))
       return
     }
+
+    const requestAnswers = form.questions.filter((question) => {
+      const value = answers[question.id]
+      if (value === undefined || value === '') return false
+      return question.questionType !== 'TEXT' || (typeof value === 'string' && value.trim() !== '')
+    }).map((question) => {
+      const value = answers[question.id]
+      if (question.questionType === 'TEXT') return { questionId: question.id, answerText: value.trim(), numericValue: null }
+      return { questionId: question.id, answerText: null, numericValue: Number(value) }
+    })
+    if (requestAnswers.length === 0) {
+      setError('Responde al menos una pregunta antes de enviar la evaluación.')
+      return
+    }
+
     setSaving(true)
     try {
-      const requestAnswers = form.questions.filter((question) => {
-        const value = answers[question.id]
-        return value !== undefined && value !== ''
-      }).map((question) => {
-        const value = answers[question.id]
-        if (question.questionType === 'TEXT') return { questionId: question.id, answerText: value || null, numericValue: null }
-        return { questionId: question.id, answerText: null, numericValue: value === '' || value === undefined ? null : Number(value) }
-      })
       await submitFeedback(form.id, requestAnswers)
       window.dispatchEvent(new Event('user-profile-updated'))
       notify('Evaluación enviada. ¡Ganaste 50 puntos!')
@@ -109,9 +115,11 @@ export default function FormViewPage() {
       <main className="content-shell narrow-shell">
         <section className="form-card form-empty-state">
           <span className="eyebrow">FORMULARIO NO DISPONIBLE</span>
-          <h1>Este juego aún no cuenta con un formulario de evaluación publicado</h1>
-          <p>El creador todavía no ha publicado una encuesta para este prototipo. Puedes volver al catálogo y explorar otros juegos.</p>
-          {error && !formUnavailable && <p className="error-message">{error}</p>}
+          <h1>{error ? 'No se pudo cargar el formulario' : 'Este juego aún no cuenta con un formulario de evaluación publicado'}</h1>
+          <p>{error
+            ? 'Ocurrió un problema al consultar la evaluación. Inténtalo de nuevo más tarde.'
+            : 'El creador todavía no ha publicado una encuesta para este prototipo. Puedes volver al catálogo y explorar otros juegos.'}</p>
+          {error && <p className="error-message">{error}</p>}
           <button type="button" className="button secondary full-width" onClick={() => navigate('/catalog')}>
             Volver al catálogo
           </button>

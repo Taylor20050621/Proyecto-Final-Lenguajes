@@ -8,6 +8,8 @@ public interface ResponseRepository extends JpaRepository<Response, Long> {
 
     List<Response> findAllByFormGameIdOrderBySubmittedAtDesc(Long gameId);
 
+    void deleteByFormGameId(Long gameId);
+
     long countByTesterId(Long testerId);
 
     boolean existsByTesterIdAndFormGameIdAndEvaluatedVersion(

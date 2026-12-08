@@ -1,8 +1,31 @@
+# Compilación y dependencias
 backend/target/
 backend/uploads/
+uploads/
 frontend/node_modules/
 frontend/dist/
+
+# Artefactos Java sueltos
+*.class
+*.jar
+*.war
+*.ear
+
+# Entornos y logs
 *.log
+npm-debug.log*
 .env
 .env.*
 !.env.example
+
+# IDEs y archivos temporales del sistema
+.vscode/
+.idea/
+*.iml
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+Thumbs.db
+desktop.ini
+.DS_Store

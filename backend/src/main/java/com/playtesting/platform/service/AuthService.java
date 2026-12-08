@@ -37,6 +37,10 @@ public class AuthService implements UserDetailsService {
     public AuthResponse register(RegisterRequest request) {
         String username = request.username().trim();
         String email = request.email().trim().toLowerCase(Locale.ROOT);
+        if (username.length() < 3 || username.length() > 50) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "El nombre de usuario debe tener entre 3 y 50 caracteres.");
+        }
 
         if (userRepository.existsByUsernameIgnoreCase(username)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Ese nombre de usuario ya está registrado.");
@@ -55,8 +59,17 @@ public class AuthService implements UserDetailsService {
 
     @Transactional(readOnly = true)
     public AuthResponse login(LoginRequest request) {
-        User user = userRepository.findByUsernameIgnoreCase(request.identifier().trim())
-                .or(() -> userRepository.findByEmailIgnoreCase(request.identifier().trim()))
+        String identifier = request.identifier().trim();
+        if (identifier.contains("@")) {
+            if (!identifier.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$")) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Ingresa un correo electrónico válido.");
+            }
+        } else if (identifier.length() < 3 || identifier.length() > 50) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "El nombre de usuario debe tener entre 3 y 50 caracteres.");
+        }
+        User user = userRepository.findByUsernameIgnoreCase(identifier)
+                .or(() -> userRepository.findByEmailIgnoreCase(identifier))
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.UNAUTHORIZED, "Tu sesión ha expirado o las credenciales son incorrectas."));
 

@@ -26,7 +26,7 @@ function formatDate(value) {
   const date = new Date(value)
   return Number.isNaN(date.getTime())
     ? 'Fecha no disponible'
-    : date.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+    : date.toLocaleString('es', { dateStyle: 'medium', timeStyle: 'short' })
 }
 
 function HistoryCover({ game, title }) {

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { getGameCoverUrl } from '../services/GameService'
 
 const platformLabels = {
@@ -16,6 +16,10 @@ const platformLabels = {
 export default function GameCover({ game, detail = false }) {
   const [imageUnavailable, setImageUnavailable] = useState(false)
 
+  useEffect(() => {
+    setImageUnavailable(false)
+  }, [game.id, game.hasCoverImage, game.coverUpdatedAt])
+
   return (
     <div className={`game-cover${detail ? ' game-cover-detail' : ''}`}>
       {(!game.hasCoverImage || imageUnavailable) && (
@@ -29,7 +33,7 @@ export default function GameCover({ game, detail = false }) {
       )}
       {game.hasCoverImage && !imageUnavailable && (
         <img
-          src={getGameCoverUrl(game.id)}
+          src={getGameCoverUrl(game.id, game.coverUpdatedAt)}
           alt={`Portada de ${game.title}`}
           onError={() => setImageUnavailable(true)}
         />

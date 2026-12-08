@@ -130,6 +130,8 @@ export default function CreateGamePage() {
     setSuccess('')
     const title = form.title.trim()
     const description = form.description.trim()
+    const genre = form.genre.trim()
+    const releaseNotes = form.releaseNotes.trim()
     if (title.length < 2 || title.length > 100) {
       setError('El título debe tener entre 2 y 100 caracteres.')
       return
@@ -142,7 +144,11 @@ export default function CreateGamePage() {
       setError('Selecciona una plataforma válida.')
       return
     }
-    if (form.genre.length > 80 || form.releaseNotes.length > 1000) {
+    if (!genre) {
+      setError('El género no puede estar vacío.')
+      return
+    }
+    if (genre.length > 80 || releaseNotes.length > 1000) {
       setError('El género no puede superar los 80 caracteres y las notas no pueden superar los 1000 caracteres.')
       return
     }
@@ -159,7 +165,7 @@ export default function CreateGamePage() {
 
     setLoading(true)
     try {
-      await createGame({ ...form, file, coverImage })
+      await createGame({ ...form, title, description, genre, releaseNotes, file, coverImage })
       setSuccess('El juego se publicó correctamente.')
       setForm({ title: '', description: '', genre: '', platform: 'PC', releaseNotes: '' })
       setFile(null)
@@ -201,7 +207,7 @@ export default function CreateGamePage() {
                 </div>
                 <div className="studio-field">
                   <label htmlFor="genre">Género</label>
-                  <input id="genre" name="genre" value={form.genre} onChange={updateField} list="game-genres" maxLength="80" placeholder="Elige o escribe un género" />
+                  <input id="genre" name="genre" value={form.genre} onChange={updateField} list="game-genres" maxLength="80" required placeholder="Elige o escribe un género" />
                   <datalist id="game-genres">{genres.map((genre) => <option key={genre} value={genre} />)}</datalist>
                   <div className="genre-suggestions" aria-label="Sugerencias de género">
                     {genres.map((genre) => (

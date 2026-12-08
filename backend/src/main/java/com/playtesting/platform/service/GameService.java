@@ -7,12 +7,18 @@ import com.playtesting.platform.entity.GameStatus;
 import com.playtesting.platform.entity.Role;
 import com.playtesting.platform.entity.User;
 import com.playtesting.platform.repository.GameRepository;
+import com.playtesting.platform.repository.AnswerRepository;
+import com.playtesting.platform.repository.FormRepository;
+import com.playtesting.platform.repository.QuestionRepository;
 import com.playtesting.platform.repository.ResponseRepository;
 import com.playtesting.platform.repository.UserRepository;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.util.StringUtils;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -20,21 +26,33 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.security.core.Authentication;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @Service
 public class GameService {
 
+    private static final Logger LOGGER = LoggerFactory.getLogger(GameService.class);
     private final GameRepository gameRepository;
+    private final AnswerRepository answerRepository;
+    private final FormRepository formRepository;
+    private final QuestionRepository questionRepository;
     private final UserRepository userRepository;
     private final ResponseRepository responseRepository;
     private final FileStorageService fileStorageService;
 
     public GameService(
             GameRepository gameRepository,
+            AnswerRepository answerRepository,
+            FormRepository formRepository,
+            QuestionRepository questionRepository,
             UserRepository userRepository,
             ResponseRepository responseRepository,
             FileStorageService fileStorageService) {
         this.gameRepository = gameRepository;
+        this.answerRepository = answerRepository;
+        this.formRepository = formRepository;
+        this.questionRepository = questionRepository;
         this.userRepository = userRepository;
         this.responseRepository = responseRepository;
         this.fileStorageService = fileStorageService;
@@ -54,11 +72,13 @@ public class GameService {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Solo los creadores pueden publicar juegos.");
         }
 
+        fileStorageService.validatePrototype(file);
+        fileStorageService.validateCoverImage(coverImage);
         Game game = new Game();
         game.setCreator(creator);
         game.setTitle(request.title().trim());
-        game.setDescription(request.description());
-        game.setGenre(request.genre());
+        game.setDescription(request.description().trim());
+        game.setGenre(request.genre().trim());
         game.setVersion("1.0");
         game.setVersionUpdatedAt(OffsetDateTime.now(ZoneOffset.UTC));
         game.setReleaseNotes(normalizeReleaseNotes(request.releaseNotes()));
@@ -113,25 +133,87 @@ public class GameService {
             String username) {
         Game game = findEntityById(id);
         verifyOwnership(game, username);
-        if (!StringUtils.hasText(version) || version.trim().length() > 20) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "La versión es obligatoria y no puede superar los 20 caracteres.");
+        String updatedVersion = StringUtils.hasText(version) ? version.trim() : game.getVersion();
+        if (version != null && !StringUtils.hasText(version)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La versión no puede estar vacía.");
         }
-        if (!version.trim().matches("(?i)v?\\d+(\\.\\d+){1,2}")) {
+        if (StringUtils.hasText(version)) {
+            if (version.trim().length() > 20) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST, "La versión no puede superar los 20 caracteres.");
+            }
+            if (!version.trim().matches("(?i)v?\\d+(\\.\\d+){1,2}")) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST, "Ingresa una versión válida, por ejemplo 1.0 o v1.2.");
+            }
+        }
+        String updatedReleaseNotes = releaseNotes != null
+                ? normalizeReleaseNotes(releaseNotes)
+                : game.getReleaseNotes();
+        boolean hasFile = file != null;
+        boolean hasCoverImage = coverImage != null;
+        if (hasFile) {
+            fileStorageService.validatePrototype(file);
+        }
+        if (hasCoverImage) {
+            fileStorageService.validateCoverImage(coverImage);
+        }
+        boolean metadataChanged = !Objects.equals(updatedVersion, game.getVersion())
+                || !Objects.equals(updatedReleaseNotes, game.getReleaseNotes());
+        if (!hasFile && !hasCoverImage && !metadataChanged) {
             throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "Ingresa una versión válida, por ejemplo 1.0 o v1.2.");
+                    HttpStatus.BAD_REQUEST,
+                    "Debes seleccionar un nuevo archivo, una nueva imagen de portada o modificar los datos de la versión.");
         }
 
-        game.setVersion(version.trim());
-        game.setVersionUpdatedAt(OffsetDateTime.now(ZoneOffset.UTC));
-        if (releaseNotes != null) {
-            game.setReleaseNotes(normalizeReleaseNotes(releaseNotes));
+        if (metadataChanged || hasFile) {
+            game.setVersion(updatedVersion);
+            game.setReleaseNotes(updatedReleaseNotes);
+            game.setVersionUpdatedAt(OffsetDateTime.now(ZoneOffset.UTC));
         }
-        game.setFilePathOrUrl(fileStorageService.store(file));
-        if (coverImage != null && !coverImage.isEmpty()) {
+        if (hasFile) {
+            game.setFilePathOrUrl(fileStorageService.store(file));
+        }
+        if (hasCoverImage) {
             game.setCoverImagePath(fileStorageService.storeCoverImage(coverImage));
         }
         return toResponse(gameRepository.save(game));
+    }
+
+    @Transactional
+    public void delete(Long id, String username) {
+        Game game = findEntityById(id);
+        if (game.getCreator().getRole() != Role.CREATOR
+                || !game.getCreator().getUsername().equalsIgnoreCase(username)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Solo el creador propietario puede eliminar el juego.");
+        }
+
+        String prototypePath = game.getFilePathOrUrl();
+        String coverPath = game.getCoverImagePath();
+        answerRepository.deleteByResponseFormGameId(id);
+        responseRepository.deleteByFormGameId(id);
+        questionRepository.deleteByFormGameId(id);
+        formRepository.deleteByGameId(id);
+        gameRepository.delete(game);
+
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                deleteStoredFileAfterCommit(prototypePath, id);
+                deleteStoredFileAfterCommit(coverPath, id);
+            }
+        });
+    }
+
+    private void deleteStoredFileAfterCommit(String storedPath, Long gameId) {
+        if (!StringUtils.hasText(storedPath)) {
+            return;
+        }
+        try {
+            fileStorageService.deleteStoredFile(storedPath);
+        } catch (ResponseStatusException exception) {
+            LOGGER.error("No se pudo eliminar un archivo asociado al juego {}", gameId, exception);
+        }
     }
 
     @Transactional
@@ -201,7 +283,15 @@ public class GameService {
     }
 
     private String normalizeReleaseNotes(String releaseNotes) {
-        return StringUtils.hasText(releaseNotes) ? releaseNotes.trim() : null;
+        if (!StringUtils.hasText(releaseNotes)) {
+            return null;
+        }
+        String normalized = releaseNotes.trim();
+        if (normalized.length() > 1000) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "Las notas de versión no pueden superar los 1000 caracteres.");
+        }
+        return normalized;
     }
 
     private String normalizeOfficialUrl(String officialUrl) {

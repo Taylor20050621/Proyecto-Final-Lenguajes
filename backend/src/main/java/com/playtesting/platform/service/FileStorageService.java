@@ -39,20 +39,8 @@ public class FileStorageService {
     }
 
     public String store(MultipartFile file) {
-        if (file == null || file.isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Selecciona un archivo de prototipo válido.");
-        }
-        if (file.getSize() > MAX_PROTOTYPE_SIZE) {
-            throw new ResponseStatusException(
-                    HttpStatus.PAYLOAD_TOO_LARGE, "El archivo es muy pesado. El tamaño máximo permitido es de 4 GB.");
-        }
-
+        validatePrototype(file);
         String extension = getExtension(file.getOriginalFilename());
-        if (!PROTOTYPE_EXTENSIONS.contains(extension.toLowerCase(Locale.ROOT))) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "Formato no permitido. Solo se aceptan archivos .exe, .zip, .rar, .7z, .apk o .pdf.");
-        }
         String filename = UUID.randomUUID() + extension;
         Path target = storageDirectory.resolve(filename).normalize();
 
@@ -69,12 +57,43 @@ public class FileStorageService {
         return storageDirectory.relativize(target).toString();
     }
 
+    public void validatePrototype(MultipartFile file) {
+        if (file == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Selecciona un archivo de prototipo válido.");
+        }
+        if (file.isEmpty() || file.getSize() <= 0) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "El archivo del prototipo debe tener un tamaño mayor que 0 bytes.");
+        }
+        if (file.getSize() > MAX_PROTOTYPE_SIZE) {
+            throw new ResponseStatusException(
+                    HttpStatus.PAYLOAD_TOO_LARGE, "El archivo es muy pesado. El tamaño máximo permitido es de 4 GB.");
+        }
+
+        String extension = getExtension(file.getOriginalFilename());
+        if (!PROTOTYPE_EXTENSIONS.contains(extension.toLowerCase(Locale.ROOT))) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Formato no permitido. Solo se aceptan archivos .exe, .zip, .rar, .7z, .apk o .pdf.");
+        }
+    }
+
     public String storeCoverImage(MultipartFile file) {
         if (file == null) {
             return null;
         }
-        if (file.isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La imagen de portada está vacía o dañada.");
+        validateCoverImage(file);
+        String extension = getExtension(file.getOriginalFilename()).toLowerCase(Locale.ROOT);
+        return storeWithExtension(file, extension);
+    }
+
+    public void validateCoverImage(MultipartFile file) {
+        if (file == null) {
+            return;
+        }
+        if (file.isEmpty() || file.getSize() <= 0) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "La imagen de portada debe tener un tamaño mayor que 0 bytes.");
         }
         if (file.getSize() > MAX_COVER_SIZE) {
             throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE, "La portada no puede superar los 10 MB.");
@@ -87,7 +106,7 @@ public class FileStorageService {
             case ".webp" -> MediaType.parseMediaType("image/webp");
             default -> throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
-                    "Formato de portada no válido. Solo se aceptan archivos .jpg, .jpeg, .png o .webp.");
+                    "Formato de portada no válido. Solo se aceptan archivos .jpg, .png o .webp.");
         };
         String contentType = file.getContentType();
         if (StringUtils.hasText(contentType)) {
@@ -101,7 +120,6 @@ public class FileStorageService {
                         HttpStatus.BAD_REQUEST, "El tipo de contenido de la portada no es válido.", exception);
             }
         }
-        return storeWithExtension(file, extension);
     }
 
     public Resource loadAsResource(String storedPath) {
@@ -115,6 +133,19 @@ public class FileStorageService {
         } catch (IOException exception) {
             throw new ResponseStatusException(
                     HttpStatus.NOT_FOUND, "No se pudo leer el archivo solicitado.", exception);
+        }
+    }
+
+    public void deleteStoredFile(String storedPath) {
+        Path file = resolveStoredPath(storedPath);
+        if (!storageDirectory.equals(file.getParent())) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No se encontró el archivo solicitado.");
+        }
+        try {
+            Files.deleteIfExists(file);
+        } catch (IOException exception) {
+            throw new ResponseStatusException(
+                    HttpStatus.INTERNAL_SERVER_ERROR, "No se pudo eliminar un archivo del juego.", exception);
         }
     }
 
@@ -200,7 +231,7 @@ public class FileStorageService {
         }
         String filename = StringUtils.cleanPath(originalFilename);
         int dotIndex = filename.lastIndexOf('.');
-        return dotIndex >= 0 ? filename.substring(dotIndex).replaceAll("[^a-zA-Z0-9.]", "") : "";
+        return dotIndex >= 0 ? filename.substring(dotIndex) : "";
     }
 
     private String formatFileSize(long bytes) {

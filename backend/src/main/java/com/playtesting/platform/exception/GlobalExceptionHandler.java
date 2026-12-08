@@ -38,7 +38,9 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(MultipartException.class)
     public ResponseEntity<Map<String, String>> handleMultipart(MultipartException exception) {
-        return response(HttpStatus.PAYLOAD_TOO_LARGE, UPLOAD_ERROR);
+        return response(
+                HttpStatus.BAD_REQUEST,
+                "No se pudo leer el archivo enviado. Verifica que la solicitud multipart esté completa y sea válida.");
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

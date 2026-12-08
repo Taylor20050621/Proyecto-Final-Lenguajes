@@ -1,8 +1,40 @@
 import { getToken } from './AuthService'
 import { API_URL, fetchApi, NETWORK_ERROR_MESSAGE, requestJson } from './apiClient'
 
-export function getGameCoverUrl(gameId) {
-  return `${API_URL}/api/games/${gameId}/cover`
+const PROTOTYPE_EXTENSIONS = new Set(['exe', 'zip', 'rar', '7z', 'apk', 'pdf'])
+
+function getPrototypeExtension(game) {
+  const candidates = [
+    game.fileFormat,
+    game.fileExtension,
+    game.originalFileName,
+    game.filePathOrUrl,
+  ]
+  for (const candidate of candidates) {
+    const match = String(candidate || '').match(/(?:^|\.)(exe|zip|rar|7z|apk|pdf)(?:$|[?#])/i)
+    if (match && PROTOTYPE_EXTENSIONS.has(match[1].toLowerCase())) {
+      return `.${match[1].toLowerCase()}`
+    }
+  }
+  return ''
+}
+
+function getDispositionFilename(disposition) {
+  const encodedMatch = disposition.match(/filename\*\s*=\s*UTF-8''([^;]+)/i)
+  if (encodedMatch) {
+    const encodedFilename = encodedMatch[1].trim().replace(/^"|"$/g, '')
+    try {
+      return decodeURIComponent(encodedFilename)
+    } catch {
+      return encodedFilename
+    }
+  }
+  const filenameMatch = disposition.match(/filename\s*=\s*(?:"([^"]+)"|([^;]+))/i)
+  return (filenameMatch?.[1] || filenameMatch?.[2] || '').trim()
+}
+
+export function getGameCoverUrl(gameId, cacheBuster) {
+  return `${API_URL}/api/games/${gameId}/cover${cacheBuster ? `?t=${cacheBuster}` : ''}`
 }
 
 function authHeaders() {
@@ -28,7 +60,7 @@ export function getGameById(id) {
 export function updateGameFile(id, version, file, releaseNotes = null, coverImage = null) {
   const formData = new FormData()
   formData.append('version', version)
-  formData.append('file', file)
+  if (file) formData.append('file', file)
   if (releaseNotes !== null) formData.append('releaseNotes', releaseNotes)
   if (coverImage) formData.append('coverImage', coverImage)
   return requestJson(`${API_URL}/api/games/${id}/update-file`, {
@@ -39,7 +71,14 @@ export function updateGameFile(id, version, file, releaseNotes = null, coverImag
   }, 'No se pudo actualizar la versión.')
 }
 
-export async function downloadGame(id) {
+export function deleteGame(id) {
+  return fetchApi(`${API_URL}/api/games/${id}`, {
+    method: 'DELETE',
+    headers: authHeaders(),
+  })
+}
+
+export async function downloadGame(id, game = {}) {
   const response = await fetchApi(`${API_URL}/api/games/${id}/download`, {
     headers: authHeaders(),
   })
@@ -54,10 +93,13 @@ export async function downloadGame(id) {
     throw error
   }
   const disposition = response.headers.get('Content-Disposition') || ''
-  const filenameMatch = disposition.match(/filename="?([^"]+)"?/i)
+  const filenameFromHeader = getDispositionFilename(disposition)
+  const extension = getPrototypeExtension(game)
+  const filename = filenameFromHeader || game.title || `prototipo-${id}`
+  const hasAllowedExtension = /\.(exe|zip|rar|7z|apk|pdf)$/i.test(filename)
   return {
     blob,
-    filename: filenameMatch?.[1] || `prototipo-${id}`,
+    filename: hasAllowedExtension || !extension ? filename : `${filename}${extension}`,
   }
 }
 
