@@ -1,7 +1,9 @@
 package com.playtesting.platform.service;
 
 import com.playtesting.platform.dto.AuthResponse;
+import com.playtesting.platform.dto.AccountUpdateRequest;
 import com.playtesting.platform.dto.LoginRequest;
+import com.playtesting.platform.dto.PasswordUpdateRequest;
 import com.playtesting.platform.dto.RegisterRequest;
 import com.playtesting.platform.entity.User;
 import com.playtesting.platform.repository.UserRepository;
@@ -35,6 +37,10 @@ public class AuthService implements UserDetailsService {
 
     @Transactional
     public AuthResponse register(RegisterRequest request) {
+        if (request.role() == com.playtesting.platform.entity.Role.ADMIN) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "El rol ADMIN solo puede asignarlo un administrador.");
+        }
         String username = request.username().trim();
         String email = request.email().trim().toLowerCase(Locale.ROOT);
         if (username.length() < 3 || username.length() > 50) {
@@ -73,6 +79,10 @@ public class AuthService implements UserDetailsService {
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.UNAUTHORIZED, "Tu sesión ha expirado o las credenciales son incorrectas."));
 
+        if (!user.isActive()) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN, "Tu cuenta ha sido suspendida por un administrador.");
+        }
         if (!passwordEncoder.matches(request.password(), user.getPasswordHash())) {
             throw new ResponseStatusException(
                     HttpStatus.UNAUTHORIZED, "Tu sesión ha expirado o las credenciales son incorrectas.");
@@ -80,15 +90,67 @@ public class AuthService implements UserDetailsService {
         return createResponse(user);
     }
 
+    @Transactional
+    public AuthResponse updateAccount(String currentUsername, AccountUpdateRequest request) {
+        User user = userRepository.findByUsernameIgnoreCase(currentUsername)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "No se encontró el usuario."));
+        String username = request.username().trim();
+        String email = request.email().trim().toLowerCase(Locale.ROOT);
+        if (username.length() < 3 || username.length() > 50) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "El nombre de usuario debe tener entre 3 y 50 caracteres.");
+        }
+        if (email.length() > 255) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "El correo electrónico no puede superar los 255 caracteres.");
+        }
+        if (!email.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$")) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Ingresa un correo electrónico válido.");
+        }
+        if (!user.getUsername().equalsIgnoreCase(username)
+                && userRepository.existsByUsernameIgnoreCase(username)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Ese nombre de usuario ya está registrado.");
+        }
+        if (!user.getEmail().equalsIgnoreCase(email) && userRepository.existsByEmailIgnoreCase(email)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Ese correo electrónico ya está registrado.");
+        }
+        user.setUsername(username);
+        user.setEmail(email);
+        return createResponse(userRepository.save(user));
+    }
+
+    @Transactional
+    public void updatePassword(String username, PasswordUpdateRequest request) {
+        User user = userRepository.findByUsernameIgnoreCase(username)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "No se encontró el usuario."));
+        if (!passwordEncoder.matches(request.currentPassword(), user.getPasswordHash())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La contraseña actual no es correcta.");
+        }
+        if (request.newPassword().length() < 8 || request.newPassword().length() > 72) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "La nueva contraseña debe tener entre 8 y 72 caracteres.");
+        }
+        if (!request.newPassword().equals(request.confirmPassword())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Las nuevas contraseñas no coinciden.");
+        }
+        if (passwordEncoder.matches(request.newPassword(), user.getPasswordHash())) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "La nueva contraseña debe ser distinta de la actual.");
+        }
+        user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
+        userRepository.save(user);
+    }
+
     @Override
     @Transactional(readOnly = true)
     public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
         User user = userRepository.findByUsernameIgnoreCase(username)
                 .orElseThrow(() -> new UsernameNotFoundException("No se encontró el usuario."));
-        return new org.springframework.security.core.userdetails.User(
-                user.getUsername(),
-                user.getPasswordHash(),
-                java.util.List.of(new SimpleGrantedAuthority("ROLE_" + user.getRole().name())));
+        return org.springframework.security.core.userdetails.User.withUsername(user.getUsername())
+                .password(user.getPasswordHash())
+                .authorities(java.util.List.of(new SimpleGrantedAuthority("ROLE_" + user.getRole().name())))
+                .disabled(!user.isActive())
+                .build();
     }
 
     private AuthResponse createResponse(User user) {

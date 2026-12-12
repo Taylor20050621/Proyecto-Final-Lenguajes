@@ -87,6 +87,10 @@ public class Form {
         this.active = active;
     }
 
+    public OffsetDateTime getCreatedAt() {
+        return createdAt;
+    }
+
     public List<Question> getQuestions() {
         return questions;
     }

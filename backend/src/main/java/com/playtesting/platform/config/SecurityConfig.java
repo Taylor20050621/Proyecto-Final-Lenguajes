@@ -15,6 +15,7 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import java.util.List;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -23,6 +24,7 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 
 @Configuration
 @EnableWebSecurity
+@EnableMethodSecurity
 public class SecurityConfig {
 
     @Bean
@@ -47,14 +49,17 @@ public class SecurityConfig {
                                 "No tienes permisos para realizar esta acción.")))
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers("/api/auth/**").permitAll()
+                        .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/games/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/games/**").hasRole("CREATOR")
                         .requestMatchers(HttpMethod.PUT, "/api/games/**").hasRole("CREATOR")
                         .requestMatchers(HttpMethod.PATCH, "/api/games/**").hasRole("CREATOR")
                         .requestMatchers(HttpMethod.DELETE, "/api/games/**").hasRole("CREATOR")
                         .requestMatchers(HttpMethod.GET, "/api/forms/game/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/forms/creator/**").hasRole("CREATOR")
                         .requestMatchers(HttpMethod.POST, "/api/forms/**").hasRole("CREATOR")
-                        .requestMatchers(HttpMethod.POST, "/api/feedback").hasRole("TESTER")
+                        .requestMatchers(HttpMethod.PUT, "/api/forms/**").hasRole("CREATOR")
+                        .requestMatchers(HttpMethod.POST, "/api/feedback").hasAnyRole("TESTER", "ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/feedback/game/**").hasRole("CREATOR")
                         .anyRequest().authenticated())
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)

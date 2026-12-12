@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { getCurrentUser } from '../services/AuthService'
 import UpdateGameVersionModal from '../components/UpdateGameVersionModal'
 import ConfirmDeleteGameModal from '../components/ConfirmDeleteGameModal'
@@ -24,9 +24,20 @@ const platformLabels = {
 }
 
 const statusLabels = {
+  EN_REVISION: 'Próximamente',
   EN_PLAYTESTING: 'En Playtesting',
   PAUSADO: 'Pausado',
   FINALIZADO: 'Finalizado',
+  RECHAZADO: 'Rechazado',
+}
+
+function getStatusLabel(game, user) {
+  if (game.status === 'EN_REVISION'
+    && (user?.role === 'ADMIN'
+      || (user?.role === 'CREATOR' && user.username === game.creatorUsername))) {
+    return 'En Revisión'
+  }
+  return statusLabels[game.status] || 'En Playtesting'
 }
 
 function formatVersion(version) {
@@ -51,6 +62,7 @@ export default function CatalogPage() {
   const [officialUrlDraft, setOfficialUrlDraft] = useState('')
   const user = getCurrentUser()
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
   const notify = useToast()
 
   useEffect(() => {
@@ -77,6 +89,13 @@ export default function CatalogPage() {
     }
 
   }, [search, platform, status])
+
+  useEffect(() => {
+    const gameId = Number(searchParams.get('gameId'))
+    if (!Number.isInteger(gameId) || gameId <= 0) return
+    const requestedGame = games.find((game) => game.id === gameId)
+    if (requestedGame) setSelectedGame(requestedGame)
+  }, [games, searchParams])
 
   async function handleStatusChange(game, status, officialUrl) {
     setError('')
@@ -135,7 +154,10 @@ export default function CatalogPage() {
   }
 
   async function handleDownload(game) {
-    if (game.status !== 'EN_PLAYTESTING' && !(user?.role === 'CREATOR' && user.username === game.creatorUsername)) {
+    const adminReview = user?.role === 'ADMIN' && game.status === 'EN_REVISION'
+    const isOwner = user?.role === 'CREATOR' && user.username === game.creatorUsername
+    const ownerDownload = isOwner && game.status !== 'EN_REVISION' && game.status !== 'RECHAZADO'
+    if (game.status !== 'EN_PLAYTESTING' && !adminReview && !ownerDownload) {
       return
     }
     setError('')
@@ -187,6 +209,7 @@ export default function CatalogPage() {
           <label htmlFor="status-filter">Estado del playtesting</label>
           <select id="status-filter" value={status} onChange={(event) => setStatus(event.target.value)}>
             <option value="">Todos los estados</option>
+            <option value="EN_REVISION">{user?.role === 'ADMIN' || user?.role === 'CREATOR' ? 'En Revisión' : 'Próximamente'}</option>
             <option value="EN_PLAYTESTING">En Playtesting</option>
             <option value="PAUSADO">Pausado</option>
             <option value="FINALIZADO">Finalizado</option>
@@ -211,11 +234,22 @@ export default function CatalogPage() {
               <span className="game-genre">{game.genre || 'Sin género'}</span>
             </div>
             <span className={`status-badge status-${(game.status || 'EN_PLAYTESTING').toLowerCase()}`}>
-              {statusLabels[game.status] || 'En Playtesting'}
+              {getStatusLabel(game, user)}
             </span>
             <h2><button type="button" className="game-title-button" onClick={() => setSelectedGame(game)}>{game.title}</button></h2>
             <button type="button" className="game-details-link" onClick={() => setSelectedGame(game)}>Ver detalles</button>
             <p>{game.description || 'Este prototipo todavía no tiene descripción.'}</p>
+            {user?.role === 'CREATOR' && user.username === game.creatorUsername && game.status === 'EN_REVISION' && (
+              <p className="game-review-notice">
+                En revisión: un administrador está verificando tu prototipo antes de abrirlo al playtesting.
+              </p>
+            )}
+            {user?.role === 'CREATOR' && user.username === game.creatorUsername && game.status === 'RECHAZADO' && (
+              <p className="game-review-rejected">
+                <strong>Motivo del rechazo:</strong> {game.reviewNotes || 'El administrador no dejó un motivo.'}
+                {' '}Puedes corregir o actualizar la versión del prototipo para enviarlo nuevamente a revisión.
+              </p>
+            )}
             <dl className="game-details">
               <div><dt>Creado por</dt><dd>{game.creatorUsername}</dd></div>
               <div><dt>Plataforma</dt><dd>{platformLabels[game.platform] || game.platform}</dd></div>
@@ -238,7 +272,10 @@ export default function CatalogPage() {
                 onClick={() => handleDownload(game)}
                 disabled={
                   downloadingId === game.id
+                  || (game.status === 'EN_REVISION' && user?.role !== 'ADMIN')
+                  || game.status === 'RECHAZADO'
                   || (game.status !== 'EN_PLAYTESTING'
+                    && !(user?.role === 'ADMIN' && game.status === 'EN_REVISION')
                     && !(user?.role === 'CREATOR' && user.username === game.creatorUsername))
                 }
               >
@@ -249,20 +286,25 @@ export default function CatalogPage() {
                     : 'Descargar Prototipo'}
               </button>
             )}
-            {user?.role === 'TESTER' && (
+            {(user?.role === 'TESTER' || (user?.role === 'ADMIN' && game.status === 'EN_REVISION')) && (
               <button
                 type="button"
                 className={`button secondary full-width${game.alreadyEvaluatedCurrentVersion ? ' evaluated-version-button' : ''}`}
-                disabled={game.status !== 'EN_PLAYTESTING' || game.alreadyEvaluatedCurrentVersion}
+                disabled={(user?.role === 'TESTER' && game.status !== 'EN_PLAYTESTING') || game.alreadyEvaluatedCurrentVersion}
                 onClick={() => navigate(`/games/${game.id}/form`)}
               >
                 {game.alreadyEvaluatedCurrentVersion
                   ? `Versión ${formatVersion(game.version)} Evaluada ✓`
-                  : `Evaluar ${formatVersion(game.version)}`}
+                  : user?.role === 'ADMIN'
+                    ? 'Ver / Probar formulario'
+                    : `Evaluar ${formatVersion(game.version)}`}
               </button>
             )}
             {user?.role === 'CREATOR' && user.username === game.creatorUsername && (
               <>
+                <Link className="button secondary full-width" to={`/create-form?gameId=${game.id}`}>
+                  Crear / Editar formulario
+                </Link>
                 <label className="status-control">
                   Estado del playtesting
                   <select
@@ -350,6 +392,7 @@ export default function CatalogPage() {
           game={games.find((game) => game.id === selectedGame.id) || selectedGame}
           isOwner={user?.role === 'CREATOR' && user.username === selectedGame.creatorUsername}
           isTester={user?.role === 'TESTER'}
+          isAdmin={user?.role === 'ADMIN'}
           downloading={downloadingId === selectedGame.id}
           onDownload={() => handleDownload(selectedGame)}
           onEvaluate={() => {

@@ -1,4 +1,4 @@
-const MAX_PROTOTYPE_SIZE = 4 * 1024 * 1024 * 1024
+const MAX_PROTOTYPE_SIZE = 5 * 1024 * 1024 * 1024
 const MAX_COVER_SIZE = 10 * 1024 * 1024
 const PROTOTYPE_EXTENSIONS = new Set(['exe', 'zip', 'rar', '7z', 'apk', 'pdf'])
 const COVER_EXTENSIONS = new Set(['jpg', 'jpeg', 'png', 'webp'])
@@ -13,9 +13,8 @@ function getExtension(file) {
 
 export function validatePrototypeFile(file) {
   if (!file) return 'Selecciona el archivo del prototipo.'
-  if (file.size === 0 || file.size > MAX_PROTOTYPE_SIZE) {
-    return 'El archivo es demasiado pesado (supera el límite de 4 GB) o está vacío.'
-  }
+  if (file.size === 0) return 'El archivo del prototipo debe tener un tamaño mayor que 0 bytes.'
+  if (file.size > MAX_PROTOTYPE_SIZE) return 'El archivo del prototipo no puede superar los 5 GB.'
   if (!PROTOTYPE_EXTENSIONS.has(getExtension(file))) {
     return 'Formato no permitido. Solo se aceptan archivos .exe, .zip, .rar, .7z, .apk o .pdf.'
   }

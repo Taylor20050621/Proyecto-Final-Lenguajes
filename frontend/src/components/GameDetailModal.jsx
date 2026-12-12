@@ -15,9 +15,11 @@ const platformLabels = {
 }
 
 const statusLabels = {
+  EN_REVISION: 'Próximamente',
   EN_PLAYTESTING: 'En Playtesting',
   PAUSADO: 'Pausado',
   FINALIZADO: 'Finalizado',
+  RECHAZADO: 'Rechazado',
 }
 
 function formatVersion(version) {
@@ -29,13 +31,22 @@ export default function GameDetailModal({
   game,
   isOwner,
   isTester,
+  isAdmin,
   downloading,
   onDownload,
   onEvaluate,
   onClose,
 }) {
-  const canDownload = game.status === 'EN_PLAYTESTING' || isOwner
-  const canEvaluate = isTester && game.status === 'EN_PLAYTESTING' && !game.alreadyEvaluatedCurrentVersion
+  const canDownload = (game.status === 'EN_REVISION' && isAdmin)
+    || (game.status !== 'EN_REVISION'
+      && game.status !== 'RECHAZADO'
+      && (game.status === 'EN_PLAYTESTING' || isOwner))
+  const canEvaluate = !game.alreadyEvaluatedCurrentVersion
+    && ((isAdmin && game.status === 'EN_REVISION')
+      || (isTester && game.status === 'EN_PLAYTESTING'))
+  const visibleStatus = game.status === 'EN_REVISION' && (isOwner || isAdmin)
+    ? 'En Revisión'
+    : statusLabels[game.status] || 'En Playtesting'
 
   useEffect(() => {
     function handleKeyDown(event) {
@@ -52,10 +63,25 @@ export default function GameDetailModal({
         <GameCover game={game} detail />
         <div className="game-detail-content">
           <span className={`status-badge status-${(game.status || 'EN_PLAYTESTING').toLowerCase()}`}>
-            {statusLabels[game.status] || 'En Playtesting'}
+            {visibleStatus}
           </span>
           <h2 id="game-detail-title">{game.title}</h2>
           <p className="game-detail-description">{game.description || 'Este prototipo todavía no tiene descripción.'}</p>
+          {game.status === 'EN_REVISION' && (
+            <p className="game-review-notice">
+              {isOwner
+                ? 'En revisión: un administrador está verificando tu prototipo antes de abrirlo al playtesting.'
+                : isAdmin
+                  ? 'En revisión: puedes descargar y probar el prototipo antes de decidir si lo aceptas o rechazas.'
+                  : 'Próximamente: este prototipo está en verificación antes de abrirse al playtesting.'}
+            </p>
+          )}
+          {game.status === 'RECHAZADO' && isOwner && (
+            <p className="game-review-rejected">
+              <strong>Motivo del rechazo:</strong> {game.reviewNotes || 'El administrador no dejó un motivo.'}
+              {' '}Puedes corregir o actualizar la versión del prototipo para enviarlo nuevamente a revisión.
+            </p>
+          )}
           <dl className="game-detail-list">
             <div><dt>Creado por</dt><dd>{game.creatorUsername}</dd></div>
             <div><dt>Plataforma</dt><dd>{platformLabels[game.platform] || game.platform}</dd></div>
@@ -81,7 +107,7 @@ export default function GameDetailModal({
                     : 'Descargar prototipo'}
               </button>
             )}
-            {isTester && (
+            {(isTester || isAdmin) && (
               <button
                 type="button"
                 className={`button secondary${game.alreadyEvaluatedCurrentVersion ? ' evaluated-version-button' : ''}`}
@@ -90,7 +116,9 @@ export default function GameDetailModal({
               >
                 {game.alreadyEvaluatedCurrentVersion
                   ? `Versión ${formatVersion(game.version)} Evaluada ✓`
-                  : `Evaluar ${formatVersion(game.version)}`}
+                  : isAdmin
+                    ? 'Ver / Probar formulario'
+                    : `Evaluar ${formatVersion(game.version)}`}
               </button>
             )}
           </div>

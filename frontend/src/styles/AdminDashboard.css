@@ -1,0 +1,557 @@
+.admin-shell {
+  margin: 0 auto;
+  max-width: 1440px;
+  min-width: 0;
+  padding: 38px clamp(0px, 2vw, 24px) 72px;
+  width: 100%;
+}
+
+.admin-heading {
+  align-items: center;
+  display: flex;
+  gap: 20px;
+  justify-content: space-between;
+  margin-bottom: 26px;
+}
+
+.admin-heading h1 {
+  font-size: clamp(2rem, 5vw, 3.4rem);
+  margin: 12px 0;
+}
+
+.admin-heading p {
+  margin: 0;
+}
+
+.admin-role-badge,
+.admin-status-badge,
+.admin-count-badge {
+  background: rgba(var(--status-accent-rgb), .14);
+  border: 1px solid rgba(var(--status-accent-rgb), .5);
+  border-radius: 999px;
+  color: var(--status-accent-text, var(--accent-muted));
+  display: inline-flex;
+  flex: 0 0 auto;
+  font-size: .75rem;
+  font-weight: 800;
+  padding: 6px 11px;
+}
+
+.admin-tabs {
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  gap: 8px;
+  margin-bottom: 24px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+}
+
+.admin-tabs button {
+  background: transparent;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  color: var(--muted);
+  cursor: pointer;
+  flex: 0 0 auto;
+  font: inherit;
+  font-size: .9rem;
+  font-weight: 750;
+  min-height: 48px;
+  padding: 10px 14px;
+}
+
+.admin-tabs button:hover,
+.admin-tabs button.active {
+  border-bottom-color: var(--color-acento);
+  color: var(--text);
+}
+
+.admin-section {
+  min-width: 0;
+}
+
+.admin-kpis {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  margin-bottom: 24px;
+}
+
+.admin-kpi,
+.admin-panel {
+  background: var(--color-superficie);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  min-width: 0;
+}
+
+.admin-kpi {
+  display: grid;
+  gap: 10px;
+  padding: 18px;
+}
+
+.admin-kpi span,
+.admin-activity-row span,
+.admin-content-row span,
+.admin-content-row small,
+.admin-secondary {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.admin-kpi strong {
+  color: var(--color-secundario);
+  font-size: clamp(1.5rem, 3vw, 2rem);
+  line-height: 1;
+}
+
+.admin-activity-grid,
+.admin-content-grid {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.admin-panel {
+  padding: 18px;
+}
+
+.admin-panel h2 {
+  color: var(--color-secundario);
+  font-size: 1.15rem;
+  margin: 2px 0 16px;
+}
+
+.admin-activity-row,
+.admin-content-row {
+  align-items: center;
+  border-top: 1px solid var(--border);
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  min-width: 0;
+  padding: 13px 0;
+}
+
+.admin-activity-row > div,
+.admin-content-row > div {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+.admin-activity-row strong,
+.admin-content-row strong {
+  color: var(--color-secundario);
+  overflow-wrap: anywhere;
+}
+
+.admin-activity-row span,
+.admin-content-row span,
+.admin-content-row small,
+.admin-secondary {
+  font-size: .8rem;
+}
+
+.admin-status-badge[data-status="EN_PLAYTESTING"] {
+  background: var(--status-positive-bg);
+  border-color: var(--status-positive-border);
+  color: var(--status-positive-text);
+}
+
+.admin-status-badge[data-status="PAUSADO"] {
+  background: var(--status-warning-bg);
+  border-color: var(--status-warning-border);
+  color: var(--status-warning-text);
+}
+
+.admin-status-badge[data-status="FINALIZADO"] {
+  background: var(--status-danger-bg);
+  border-color: var(--status-danger-border);
+  color: var(--status-danger-text);
+}
+
+.admin-status-badge[data-status="EN_REVISION"] {
+  background: var(--status-warning-bg);
+  border-color: var(--status-warning-border);
+  color: var(--status-warning-text);
+}
+
+.admin-status-badge[data-status="RECHAZADO"] {
+  background: var(--status-danger-bg);
+  border-color: var(--status-danger-border);
+  color: var(--status-danger-text);
+}
+
+.admin-game-actions {
+  align-items: flex-start;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.admin-review-approve,
+.admin-review-cancel {
+  background: var(--color-superficie);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--color-secundario);
+  cursor: pointer;
+  font: inherit;
+  font-size: .76rem;
+  font-weight: 750;
+  min-height: 36px;
+  padding: 8px 11px;
+}
+
+.admin-review-approve {
+  background: var(--status-positive-bg);
+  border-color: var(--status-positive-border);
+  color: var(--status-positive-text);
+}
+
+.admin-review-approve:disabled,
+.admin-review-cancel:disabled,
+.admin-game-actions button:disabled {
+  cursor: not-allowed;
+  opacity: .6;
+}
+
+.admin-review-backdrop {
+  align-items: center;
+  background: rgba(0, 0, 0, .68);
+  display: flex;
+  inset: 0;
+  justify-content: center;
+  padding: 18px;
+  position: fixed;
+  z-index: 1100;
+}
+
+.admin-review-dialog {
+  background: var(--color-superficie);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, .38);
+  color: var(--color-secundario);
+  max-width: 520px;
+  padding: 24px;
+  width: 100%;
+}
+
+.admin-review-dialog h2 {
+  margin: 0 0 8px;
+}
+
+.admin-review-dialog p {
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.admin-review-dialog label {
+  display: block;
+  font-size: .84rem;
+  font-weight: 750;
+  margin-bottom: 7px;
+}
+
+.admin-review-dialog textarea {
+  background: var(--color-principal);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  color: var(--color-secundario);
+  font: inherit;
+  min-height: 110px;
+  padding: 11px;
+  resize: vertical;
+  width: 100%;
+}
+
+.admin-review-count {
+  color: var(--muted);
+  display: block;
+  font-size: .72rem;
+  margin-top: 5px;
+  text-align: right;
+}
+
+.admin-review-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  justify-content: flex-end;
+  margin-top: 18px;
+}
+
+.admin-toolbar {
+  align-items: end;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+
+.admin-report-toolbar {
+  align-items: end;
+  background: var(--color-superficie);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  justify-content: space-between;
+  margin-bottom: 18px;
+  padding: 16px;
+}
+
+.admin-report-toolbar .admin-filter {
+  flex: 1 1 280px;
+  max-width: 520px;
+}
+
+.admin-report-actions {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+
+.admin-report-button {
+  background: #343837;
+  border: 1px solid var(--color-acento);
+  border-radius: 9px;
+  color: #fff;
+  cursor: pointer;
+  font: inherit;
+  font-size: .79rem;
+  font-weight: 750;
+  min-height: 42px;
+  padding: 10px 14px;
+  transition: background .2s ease, transform .2s ease;
+}
+
+.admin-report-button:hover {
+  background: #00a99f;
+  transform: translateY(-1px);
+}
+
+.admin-report-button-pdf {
+  background: var(--color-acento);
+  border-color: var(--color-acento);
+  color: #343837;
+}
+
+.admin-report-button-pdf:hover {
+  background: var(--accent-hover-strong);
+}
+
+.admin-report-count {
+  color: var(--muted);
+  display: inline-block;
+  font-size: .72rem;
+  font-weight: 600;
+  margin-left: 7px;
+  vertical-align: middle;
+}
+
+.admin-search,
+.admin-filter {
+  display: grid;
+  gap: 6px;
+  min-width: min(220px, 100%);
+}
+
+.admin-search {
+  flex: 1 1 280px;
+}
+
+.admin-filter {
+  flex: 0 1 210px;
+}
+
+.admin-search span,
+.admin-filter span {
+  color: var(--muted);
+  font-size: .8rem;
+  font-weight: 700;
+}
+
+.admin-shell input:not([type="checkbox"]),
+.admin-shell select {
+  background: var(--color-principal);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  color: var(--color-secundario);
+  font: inherit;
+  max-width: 100%;
+  min-height: 40px;
+  padding: 8px 10px;
+}
+
+.admin-table-wrap {
+  background: var(--color-superficie);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
+.admin-table {
+  border-collapse: collapse;
+  min-width: 760px;
+  text-align: left;
+  width: 100%;
+}
+
+.admin-table th,
+.admin-table td {
+  border-bottom: 1px solid var(--border);
+  max-width: 270px;
+  overflow-wrap: anywhere;
+  padding: 12px;
+  vertical-align: middle;
+}
+
+.admin-table th {
+  color: var(--muted);
+  font-size: .75rem;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+
+.admin-table td {
+  color: var(--color-secundario);
+  font-size: .86rem;
+}
+
+.admin-table td select {
+  min-width: 118px;
+}
+
+.admin-secondary {
+  display: block;
+  margin-top: 4px;
+}
+
+.admin-self-label {
+  color: var(--status-accent-text, var(--accent-muted));
+  font-size: .75rem;
+}
+
+.admin-switch {
+  align-items: center;
+  color: var(--color-secundario);
+  display: inline-flex;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.admin-switch input {
+  accent-color: var(--color-acento);
+  height: 18px;
+  width: 18px;
+}
+
+.admin-delete-button {
+  background: var(--status-danger-bg);
+  border: 1px solid var(--status-danger-border);
+  border-radius: 8px;
+  color: var(--status-danger-text);
+  cursor: pointer;
+  font: inherit;
+  font-size: .82rem;
+  font-weight: 750;
+  padding: 8px 11px;
+}
+
+.admin-delete-button:hover {
+  filter: brightness(1.12);
+}
+
+.admin-empty {
+  color: var(--muted);
+  margin: 12px 0 4px;
+}
+
+.admin-content-grid .admin-panel {
+  max-height: 780px;
+  overflow-y: auto;
+}
+
+.admin-content-row {
+  align-items: flex-start;
+}
+
+.admin-content-row .admin-delete-button {
+  flex: 0 0 auto;
+}
+
+@media (max-width: 760px) {
+  .admin-shell {
+    padding-top: 26px;
+  }
+
+  .admin-activity-grid,
+  .admin-content-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .admin-tabs {
+    margin-left: -4px;
+    margin-right: -4px;
+  }
+
+  .admin-table {
+    min-width: 680px;
+  }
+}
+
+@media (max-width: 480px) {
+  .admin-heading {
+    align-items: flex-start;
+  }
+
+  .admin-role-badge {
+    font-size: .65rem;
+    padding: 5px 8px;
+  }
+
+  .admin-panel {
+    padding: 14px;
+  }
+
+  .admin-kpi {
+    padding: 14px;
+  }
+
+  .admin-toolbar,
+  .admin-search,
+  .admin-filter {
+    width: 100%;
+  }
+
+  .admin-content-row {
+    flex-direction: column;
+  }
+}
+
+@media (max-width: 600px) {
+  .admin-report-toolbar,
+  .admin-report-actions {
+    align-items: stretch;
+    flex-direction: column;
+    width: 100%;
+  }
+
+  .admin-report-toolbar .admin-filter {
+    max-width: none;
+  }
+
+  .admin-report-button {
+    width: 100%;
+  }
+}

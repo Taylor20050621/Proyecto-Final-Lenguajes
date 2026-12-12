@@ -12,7 +12,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 class FileStorageServiceTest {
 
-    private static final long MAX_PROTOTYPE_SIZE = 4L * 1024 * 1024 * 1024;
+    private static final long MAX_PROTOTYPE_SIZE = 5L * 1024 * 1024 * 1024;
     private static final long MAX_COVER_SIZE = 10L * 1024 * 1024;
 
     @TempDir

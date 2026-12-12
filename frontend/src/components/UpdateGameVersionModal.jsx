@@ -9,6 +9,7 @@ export default function UpdateGameVersionModal({ game, onClose, onUpdated }) {
   const [coverImage, setCoverImage] = useState(null)
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
+  const [uploadProgress, setUploadProgress] = useState(null)
 
   async function handleSubmit(event) {
     event.preventDefault()
@@ -26,13 +27,16 @@ export default function UpdateGameVersionModal({ game, onClose, onUpdated }) {
       return
     }
     setSaving(true)
+    setUploadProgress(0)
     try {
-      const updatedGame = await updateGameFile(game.id, version, file, releaseNotes, coverImage)
+      const updatedGame = await updateGameFile(
+        game.id, version, file, releaseNotes, coverImage, setUploadProgress)
       onUpdated(updatedGame)
     } catch (requestError) {
       setError(requestError.message)
     } finally {
       setSaving(false)
+      setUploadProgress(null)
     }
   }
 
@@ -48,14 +52,14 @@ export default function UpdateGameVersionModal({ game, onClose, onUpdated }) {
           <input id="version" value={version} onChange={(event) => setVersion(event.target.value)} maxLength="20" pattern="v?\d+(\.\d+){1,2}" placeholder="Ej. 1.0 o v1.2" required />
           <label htmlFor="release-notes">Notas de la versión (Changelog)</label>
           <textarea id="release-notes" value={releaseNotes} onChange={(event) => setReleaseNotes(event.target.value)} rows="3" maxLength="1000" />
-          <label htmlFor="updated-file">Nuevo archivo</label>
+          <label htmlFor="updated-file">Nuevo archivo (ZIP, RAR, 7Z, EXE, APK o PDF · máximo 5 GB)</label>
           <input
             id="updated-file"
             type="file"
             accept=".exe,.zip,.rar,.7z,.apk,.pdf"
             onChange={(event) => setFile(event.target.files[0] || null)}
           />
-          <label htmlFor="updated-cover-image">Actualizar imagen de portada (JPG, PNG, WebP)</label>
+          <label htmlFor="updated-cover-image">Actualizar imagen de portada (JPG, PNG, WebP · máximo 10 MB)</label>
           <input
             id="updated-cover-image"
             type="file"
@@ -63,9 +67,21 @@ export default function UpdateGameVersionModal({ game, onClose, onUpdated }) {
             onChange={(event) => setCoverImage(event.target.files[0] || null)}
           />
           {error && <p className="error-message">{error}</p>}
+          {saving && uploadProgress !== null && (
+            <div className="upload-progress-status" role="status" aria-live="polite">
+              <span>
+                {uploadProgress === 100
+                  ? 'Procesando en servidor...'
+                  : `${file ? 'Subiendo prototipo' : 'Subiendo cambios'}... ${uploadProgress}%`}
+              </span>
+              <progress value={uploadProgress} max="100" aria-label="Progreso de subida de la versión" />
+            </div>
+          )}
           <div className="modal-actions">
             <button type="button" className="button secondary" onClick={onClose}>Cancelar</button>
-            <button type="submit" className="button primary" disabled={saving}>{saving ? 'Actualizando...' : 'Actualizar versión'}</button>
+            <button type="submit" className="button primary" disabled={saving}>
+              {saving ? (uploadProgress === 100 ? 'Procesando...' : 'Subiendo...') : 'Actualizar versión'}
+            </button>
           </div>
         </form>
       </section>

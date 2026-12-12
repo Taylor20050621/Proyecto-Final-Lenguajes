@@ -3,6 +3,7 @@ package com.playtesting.platform.service;
 import com.playtesting.platform.dto.UserProfileDto;
 import com.playtesting.platform.dto.UserNotificationDto;
 import com.playtesting.platform.dto.LeaderboardEntryDto;
+import com.playtesting.platform.dto.LeaderboardResponseDto;
 import com.playtesting.platform.entity.Role;
 import com.playtesting.platform.entity.QuestionType;
 import com.playtesting.platform.entity.Platform;
@@ -110,8 +111,9 @@ public class UserService {
     }
 
     @Transactional(readOnly = true)
-    public List<LeaderboardEntryDto> getLeaderboard() {
-        return userRepository.findTop10ByRoleOrderByPointsDescIdAsc(Role.TESTER).stream()
+    public LeaderboardResponseDto getLeaderboard(String currentUsername) {
+        List<User> testers = userRepository.findAllByRoleAndActiveTrueOrderByPointsDescIdAsc(Role.TESTER);
+        List<LeaderboardEntryDto> entries = testers.stream()
                 .map(user -> new LeaderboardEntryDto(
                         user.getId(),
                         user.getUsername(),
@@ -119,6 +121,21 @@ public class UserService {
                         responseRepository.countByTesterId(user.getId()),
                         rankFor(user.getPoints())))
                 .toList();
+        Integer currentPosition = currentUsername == null ? null
+                : testers.stream()
+                        .filter(user -> user.getUsername().equalsIgnoreCase(currentUsername))
+                        .map(user -> testers.indexOf(user) + 1)
+                        .findFirst()
+                        .orElse(null);
+        long communityPoints = testers.stream()
+                .mapToLong(user -> user.getPoints() == null ? 0 : user.getPoints())
+                .sum();
+        return new LeaderboardResponseDto(
+                userRepository.countByRoleAndActiveTrue(Role.TESTER),
+                responseRepository.count(),
+                communityPoints,
+                currentPosition,
+                entries);
     }
 
     private String rankFor(Integer points) {
@@ -126,10 +143,13 @@ public class UserService {
         if (score >= 300) {
             return "Leyenda Indie";
         }
-        if (score >= 100) {
-            return "Tester Frecuente";
+        if (score >= 200) {
+            return "Oro";
         }
-        return "Novato";
+        if (score >= 100) {
+            return "Plata";
+        }
+        return "Bronce";
     }
 
     @Transactional(readOnly = true)

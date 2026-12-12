@@ -5,8 +5,9 @@ CREATE TABLE IF NOT EXISTS users (
     password_hash VARCHAR(255) NOT NULL,
     role VARCHAR(20) NOT NULL,
     points INTEGER NOT NULL DEFAULT 0,
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT users_role_chk CHECK (role IN ('CREATOR', 'TESTER')),
+    CONSTRAINT users_role_chk CHECK (role IN ('CREATOR', 'TESTER', 'ADMIN')),
     CONSTRAINT users_email_chk CHECK (POSITION('@' IN email) > 1)
 );
 
@@ -18,11 +19,12 @@ CREATE TABLE IF NOT EXISTS games (
     genre VARCHAR(80),
     version VARCHAR(20) NOT NULL DEFAULT '1.0',
     version_updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    status VARCHAR(20) NOT NULL DEFAULT 'EN_PLAYTESTING',
+    status VARCHAR(20) NOT NULL DEFAULT 'EN_REVISION',
     platform VARCHAR(20) NOT NULL,
     file_path_or_url VARCHAR(1000),
     cover_image_path VARCHAR(1000),
     release_notes TEXT,
+    review_notes TEXT,
     official_url VARCHAR(500),
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT games_creator_fk
@@ -30,7 +32,7 @@ CREATE TABLE IF NOT EXISTS games (
     CONSTRAINT games_platform_chk
         CHECK (platform IN ('PC', 'ANDROID', 'IOS', 'PLAYSTATION', 'XBOX', 'NINTENDO_SWITCH', 'WEB', 'WEBGL', 'PRINT_AND_PLAY')),
     CONSTRAINT games_status_chk
-        CHECK (status IN ('EN_PLAYTESTING', 'PAUSADO', 'FINALIZADO')),
+        CHECK (status IN ('EN_REVISION', 'EN_PLAYTESTING', 'PAUSADO', 'FINALIZADO', 'RECHAZADO')),
     CONSTRAINT games_title_chk CHECK (LENGTH(TRIM(title)) > 0)
 );
 
@@ -87,9 +89,11 @@ CREATE TABLE IF NOT EXISTS answers (
 
 -- Legacy-column migrations for databases created by earlier schema versions.
 ALTER TABLE users ADD COLUMN IF NOT EXISTS points INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS is_active BOOLEAN NOT NULL DEFAULT TRUE;
 ALTER TABLE games ADD COLUMN IF NOT EXISTS version VARCHAR(20) NOT NULL DEFAULT '1.0';
 ALTER TABLE games ADD COLUMN IF NOT EXISTS cover_image_path VARCHAR(1000);
 ALTER TABLE games ADD COLUMN IF NOT EXISTS release_notes TEXT;
+ALTER TABLE games ADD COLUMN IF NOT EXISTS review_notes TEXT;
 ALTER TABLE games ADD COLUMN IF NOT EXISTS official_url VARCHAR(500);
 ALTER TABLE games ADD COLUMN IF NOT EXISTS status VARCHAR(20) NOT NULL DEFAULT 'EN_PLAYTESTING';
 ALTER TABLE games ADD COLUMN IF NOT EXISTS version_updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP;
@@ -97,14 +101,14 @@ ALTER TABLE responses ADD COLUMN IF NOT EXISTS evaluated_version VARCHAR(20);
 
 -- Rebuild enum and relationship constraints so reruns also update older definitions.
 ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_chk;
-ALTER TABLE users ADD CONSTRAINT users_role_chk CHECK (role IN ('CREATOR', 'TESTER'));
+ALTER TABLE users ADD CONSTRAINT users_role_chk CHECK (role IN ('CREATOR', 'TESTER', 'ADMIN'));
 
 ALTER TABLE games DROP CONSTRAINT IF EXISTS games_platform_chk;
 ALTER TABLE games ADD CONSTRAINT games_platform_chk
     CHECK (platform IN ('PC', 'ANDROID', 'IOS', 'PLAYSTATION', 'XBOX', 'NINTENDO_SWITCH', 'WEB', 'WEBGL', 'PRINT_AND_PLAY'));
 ALTER TABLE games DROP CONSTRAINT IF EXISTS games_status_chk;
 ALTER TABLE games ADD CONSTRAINT games_status_chk
-    CHECK (status IN ('EN_PLAYTESTING', 'PAUSADO', 'FINALIZADO'));
+    CHECK (status IN ('EN_REVISION', 'EN_PLAYTESTING', 'PAUSADO', 'FINALIZADO', 'RECHAZADO'));
 
 ALTER TABLE questions DROP CONSTRAINT IF EXISTS questions_type_chk;
 ALTER TABLE questions ADD CONSTRAINT questions_type_chk
@@ -144,3 +148,6 @@ CREATE INDEX IF NOT EXISTS idx_responses_tester_id ON responses (tester_id);
 CREATE INDEX IF NOT EXISTS idx_responses_tester_game_version ON responses (tester_id, evaluated_version);
 CREATE INDEX IF NOT EXISTS idx_answers_response_id ON answers (response_id);
 CREATE INDEX IF NOT EXISTS idx_answers_question_id ON answers (question_id);
+
+-- Promover a ADMIN una cuenta previamente creada desde el registro público:
+-- UPDATE users SET role = 'ADMIN' WHERE email = LOWER(TRIM('admin@ejemplo.com'));

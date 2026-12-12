@@ -3,7 +3,7 @@ export const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080'
 export const NETWORK_ERROR_MESSAGE =
   'No se pudo conectar con el servidor. Verifica que el servidor esté encendido o revisa tu conexión a internet.'
 export const UPLOAD_ERROR_MESSAGE =
-  'No se pudo subir el archivo. Verifica que no supere el límite máximo de 4 GB y que tu conexión sea estable.'
+  'No se pudo subir el archivo. Verifica que no supere el límite máximo de 5 GB y que tu conexión sea estable.'
 
 const statusMessages = {
   400: 'La solicitud contiene datos inválidos. Revisa la información e inténtalo de nuevo.',
@@ -28,8 +28,7 @@ function isGenericEnglishMessage(message) {
       && !/(?:[áéíóúñ¿¡]|\b(el|la|los|las|un|una|unos|unas|de|del|no|para|por|con|tu|tus|debes|ingresa|selecciona|archivo|juego|formulario|contraseña|correo|usuario|solicitud|pregunta|evaluación|válido|válida)\b)/i.test(normalized))
 }
 
-async function extractResponseMessage(response) {
-  const body = await response.text()
+function extractMessageFromText(body) {
   if (!body) return ''
 
   try {
@@ -38,6 +37,23 @@ async function extractResponseMessage(response) {
   } catch {
     return /<(!doctype|html|body)\b/i.test(body) ? '' : body
   }
+}
+
+async function extractResponseMessage(response) {
+  return extractMessageFromText(await response.text())
+}
+
+function getHttpErrorMessage(status, message, errorMessages, isMultipart) {
+  if (isMultipart && status === 413) {
+    return UPLOAD_ERROR_MESSAGE
+  }
+  const customStatusMessage = errorMessages.statusMessages?.[status]
+  if (customStatusMessage) {
+    return customStatusMessage
+  }
+  const statusMessage = statusMessages[status]
+    || 'No se pudo completar la solicitud. Inténtalo de nuevo.'
+  return isGenericEnglishMessage(message) ? statusMessage : message
 }
 
 function isNetworkError(error) {
@@ -73,19 +89,48 @@ export async function fetchApi(url, options = {}, errorMessages = {}) {
       }
       message = ''
     }
-    if (isMultipart && response.status === 413) {
-      throw new Error(UPLOAD_ERROR_MESSAGE)
-    }
-    const customStatusMessage = errorMessages.statusMessages?.[response.status]
-    if (customStatusMessage) {
-      throw new Error(customStatusMessage)
-    }
-    const statusMessage = statusMessages[response.status]
-      || 'No se pudo completar la solicitud. Inténtalo de nuevo.'
-    throw new Error(isGenericEnglishMessage(message) ? statusMessage : message)
+    throw new Error(getHttpErrorMessage(response.status, message, errorMessages, isMultipart))
   }
 
   return response
+}
+
+export function uploadMultipart(
+  url,
+  options = {},
+  onUploadProgress,
+  fallbackMessage = 'No se pudo completar la solicitud.',
+  errorMessages = {},
+) {
+  const requestOptions = options
+  const networkErrorMessage = errorMessages.network || UPLOAD_ERROR_MESSAGE
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest()
+    xhr.open(requestOptions.method || 'POST', url, true)
+    Object.entries(requestOptions.headers || {}).forEach(([name, value]) => {
+      xhr.setRequestHeader(name, value)
+    })
+    xhr.upload.addEventListener('progress', (event) => {
+      if (event.lengthComputable && typeof onUploadProgress === 'function') {
+        onUploadProgress(Math.min(100, Math.floor((event.loaded / event.total) * 100)))
+      }
+    })
+    xhr.addEventListener('error', () => reject(new Error(networkErrorMessage)))
+    xhr.addEventListener('abort', () => reject(new Error('La subida del archivo fue cancelada.')))
+    xhr.addEventListener('load', () => {
+      if (xhr.status < 200 || xhr.status >= 300) {
+        const message = extractMessageFromText(xhr.responseText)
+        reject(new Error(getHttpErrorMessage(xhr.status, message, errorMessages, true)))
+        return
+      }
+      try {
+        resolve(JSON.parse(xhr.responseText))
+      } catch {
+        reject(new Error(fallbackMessage))
+      }
+    })
+    xhr.send(requestOptions.body)
+  })
 }
 
 export async function requestJson(url, options = {}, fallbackMessage = 'No se pudo completar la solicitud.', errorMessages = {}) {

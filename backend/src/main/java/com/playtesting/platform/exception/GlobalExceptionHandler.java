@@ -29,7 +29,7 @@ public class GlobalExceptionHandler {
     private static final String INTERNAL_ERROR =
             "Ocurrió un error interno al procesar tu solicitud. Inténtalo nuevamente.";
     private static final String UPLOAD_ERROR =
-            "El archivo es muy pesado. El tamaño máximo permitido es de 4 GB.";
+            "El archivo del prototipo no puede superar los 5 GB.";
 
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     public ResponseEntity<Map<String, String>> handleMaxUploadSize(MaxUploadSizeExceededException exception) {

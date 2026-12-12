@@ -21,11 +21,22 @@ export function getFormByGameId(gameId) {
   return getActiveForm(gameId)
 }
 
+export function getCreatorFormsByGameId(gameId) {
+  return request(`/api/forms/creator/game/${gameId}`, {}, 'No se pudo consultar el formulario existente.')
+}
+
 export function createForm(gameId, form) {
   return request(`/api/forms?gameId=${gameId}`, {
     method: 'POST',
     body: JSON.stringify(form),
   }, 'No se pudo crear el formulario.')
+}
+
+export function updateForm(formId, form) {
+  return request(`/api/forms/${formId}`, {
+    method: 'PUT',
+    body: JSON.stringify(form),
+  }, 'No se pudo actualizar el formulario.')
 }
 
 export function submitFeedback(formId, answers) {

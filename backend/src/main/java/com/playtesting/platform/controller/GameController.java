@@ -87,8 +87,8 @@ public class GameController {
     }
 
     @GetMapping("/{id}")
-    public GameResponseDto findById(@PathVariable Long id) {
-        return gameService.findById(id);
+    public GameResponseDto findById(@PathVariable Long id, Authentication authentication) {
+        return gameService.findById(id, authentication);
     }
 
     @GetMapping("/{id}/download")
@@ -108,8 +108,8 @@ public class GameController {
     }
 
     @GetMapping("/{id}/cover")
-    public ResponseEntity<Resource> cover(@PathVariable Long id) {
-        Game game = gameService.findEntityById(id);
+    public ResponseEntity<Resource> cover(@PathVariable Long id, Authentication authentication) {
+        Game game = gameService.findPreviewableEntity(id, authentication);
         if (!StringUtils.hasText(game.getCoverImagePath())) {
             return ResponseEntity.notFound().build();
         }

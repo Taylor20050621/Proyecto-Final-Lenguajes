@@ -18,14 +18,20 @@
 .game-genre { color: var(--muted); }
 .status-badge { align-self: flex-start; border-radius: 999px; font-size: .72rem; font-weight: 800; margin-top: 12px; padding: 5px 10px; }
 .status-en_playtesting { background: var(--status-positive-bg); border: 1px solid var(--status-positive-border); color: var(--status-positive-text); }
+.status-en_revision { background: var(--status-warning-bg); border: 1px solid var(--status-warning-border); color: var(--status-warning-text); }
+.status-rechazado { background: var(--status-danger-bg); border: 1px solid var(--status-danger-border); color: var(--status-danger-text); }
 .status-pausado { background: var(--status-warning-bg); border: 1px solid var(--status-warning-border); color: var(--status-warning-text); }
 .status-finalizado { background: rgba(var(--secondary-rgb), .08); border: 1px solid rgba(var(--secondary-rgb), .2); color: rgba(var(--secondary-rgb), .72); }
 .status-control { display: grid; gap: 6px; margin-top: 12px; }
 .game-card h2 { color: var(--text); font-size: 1.35rem; margin: 20px 0 8px; }
 .game-card p { flex: 1; margin: 0 0 20px; }
+.game-card .game-review-notice,
+.game-card .game-review-rejected { border-radius: 10px; flex: 0 0 auto; font-size: .79rem; line-height: 1.5; margin: 4px 0 16px; padding: 11px 12px; }
+.game-card .game-review-rejected { background: var(--status-danger-bg); border: 1px solid var(--status-danger-border); color: var(--status-danger-text); }
+.game-card .game-review-rejected strong { color: var(--status-danger-text); }
 .game-card .button:disabled { line-height: 1.35; }
 .evaluated-version-button:disabled { background: var(--color-principal); border-color: rgba(var(--secondary-rgb), .12); box-shadow: none; color: rgba(var(--secondary-rgb), .72); opacity: 1; }
-.game-details { border-top: 1px solid var(--border); display: flex; gap: 24px; margin: 0 0 20px; padding-top: 15px; }
+.game-details { border-top: 1px solid var(--border); display: grid; gap: 14px 18px; grid-template-columns: repeat(auto-fit, minmax(min(100px, 100%), 1fr)); margin: 0 0 20px; padding-top: 15px; }
 .game-details div { min-width: 0; }
 .game-details dt { color: var(--muted); font-size: .7rem; font-weight: 700; text-transform: uppercase; }
 .game-details dd { color: var(--text); font-size: .82rem; margin: 4px 0 0; overflow-wrap: anywhere; }

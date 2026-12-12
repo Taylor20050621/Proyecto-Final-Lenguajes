@@ -76,6 +76,7 @@ public class GameService {
         fileStorageService.validateCoverImage(coverImage);
         Game game = new Game();
         game.setCreator(creator);
+        game.setStatus(GameStatus.EN_REVISION);
         game.setTitle(request.title().trim());
         game.setDescription(request.description().trim());
         game.setGenre(request.genre().trim());
@@ -95,13 +96,14 @@ public class GameService {
 
     @Transactional(readOnly = true)
     public List<GameResponseDto> findAll(String search, String platform, String status, String username) {
-        Long testerId = StringUtils.hasText(username)
-                ? userRepository.findByUsernameIgnoreCase(username)
-                        .filter(user -> user.getRole() == Role.TESTER)
-                        .map(User::getId)
-                        .orElse(null)
+        User requester = StringUtils.hasText(username)
+                ? userRepository.findByUsernameIgnoreCase(username).orElse(null)
+                : null;
+        Long testerId = requester != null && requester.getRole() == Role.TESTER
+                ? requester.getId()
                 : null;
         return gameRepository.findAllByOrderByCreatedAtDesc().stream()
+                .filter(game -> isVisibleInCatalog(game, requester))
                 .filter(game -> matchesSearch(game, search))
                 .filter(game -> matchesPlatform(game, platform))
                 .filter(game -> matchesStatus(game, status))
@@ -177,6 +179,10 @@ public class GameService {
         if (hasCoverImage) {
             game.setCoverImagePath(fileStorageService.storeCoverImage(coverImage));
         }
+        if (game.getStatus() == GameStatus.RECHAZADO) {
+            game.setReviewNotes(null);
+            game.setStatus(GameStatus.EN_REVISION);
+        }
         return toResponse(gameRepository.save(game));
     }
 
@@ -188,6 +194,16 @@ public class GameService {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Solo el creador propietario puede eliminar el juego.");
         }
 
+        deleteGameAndRelatedContent(game);
+    }
+
+    @Transactional
+    public void deleteByAdmin(Long id) {
+        deleteGameAndRelatedContent(findEntityById(id));
+    }
+
+    private void deleteGameAndRelatedContent(Game game) {
+        Long id = game.getId();
         String prototypePath = game.getFilePathOrUrl();
         String coverPath = game.getCoverImagePath();
         answerRepository.deleteByResponseFormGameId(id);
@@ -225,6 +241,14 @@ public class GameService {
     public GameResponseDto updateStatus(Long id, GameStatus status, String officialUrl, String username) {
         Game game = findEntityById(id);
         verifyOwnership(game, username);
+        if (game.getStatus() == GameStatus.EN_REVISION || game.getStatus() == GameStatus.RECHAZADO) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN, "Solo un administrador puede aprobar o rechazar un prototipo en revisión.");
+        }
+        if (status == GameStatus.EN_REVISION || status == GameStatus.RECHAZADO) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN, "Solo un administrador puede cambiar el estado de revisión.");
+        }
         game.setStatus(status);
         if (officialUrl != null) {
             game.setOfficialUrl(normalizeOfficialUrl(officialUrl));
@@ -233,9 +257,9 @@ public class GameService {
     }
 
     @Transactional(readOnly = true)
-    public GameResponseDto findById(Long id) {
-        return toResponse(gameRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No se encontró el juego solicitado.")));
+    public GameResponseDto findById(Long id, Authentication authentication) {
+        Game game = findPreviewableEntity(id, authentication);
+        return toResponse(game);
     }
 
     @Transactional(readOnly = true)
@@ -245,8 +269,24 @@ public class GameService {
     }
 
     @Transactional(readOnly = true)
+    public Game findPreviewableEntity(Long id, Authentication authentication) {
+        Game game = findEntityById(id);
+        if (!isVisibleToRequester(game, authentication)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No se encontró el juego solicitado.");
+        }
+        return game;
+    }
+
+    @Transactional(readOnly = true)
     public Game findDownloadableEntity(Long id, Authentication authentication) {
         Game game = findEntityById(id);
+        if (game.getStatus() == GameStatus.EN_REVISION && hasAdminRole(authentication)) {
+            return game;
+        }
+        if (game.getStatus() == GameStatus.EN_REVISION || game.getStatus() == GameStatus.RECHAZADO) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN, "Este prototipo no está disponible para descarga.");
+        }
         if (game.getStatus() == GameStatus.EN_PLAYTESTING) {
             return game;
         }
@@ -256,6 +296,12 @@ public class GameService {
         }
         verifyOwnership(game, authentication.getName());
         return game;
+    }
+
+    private boolean hasAdminRole(Authentication authentication) {
+        return authentication != null && authentication.isAuthenticated()
+                && authentication.getAuthorities().stream()
+                        .anyMatch(authority -> "ROLE_ADMIN".equals(authority.getAuthority()));
     }
 
     private GameResponseDto toResponse(Game game) {
@@ -279,7 +325,34 @@ public class GameService {
                 game.getCreatedAt(),
                 alreadyEvaluatedCurrentVersion,
                 fileStorageService.getFileExtension(game.getFilePathOrUrl()),
-                fileStorageService.getFormattedFileSize(game.getFilePathOrUrl()));
+                fileStorageService.getFormattedFileSize(game.getFilePathOrUrl()),
+                game.getReviewNotes());
+    }
+
+    private boolean isVisibleInCatalog(Game game, User requester) {
+        if (game.getStatus() != GameStatus.RECHAZADO) {
+            return true;
+        }
+        return requester != null
+                && (requester.getRole() == Role.ADMIN
+                        || (requester.getRole() == Role.CREATOR
+                                && game.getCreator().getId().equals(requester.getId())));
+    }
+
+    private boolean isVisibleToRequester(Game game, Authentication authentication) {
+        if (game.getStatus() != GameStatus.RECHAZADO) {
+            return true;
+        }
+        if (authentication == null || !authentication.isAuthenticated()
+                || "anonymousUser".equals(authentication.getName())) {
+            return false;
+        }
+        if (game.getCreator().getRole() == Role.CREATOR
+                && game.getCreator().getUsername().equalsIgnoreCase(authentication.getName())) {
+            return true;
+        }
+        return authentication.getAuthorities().stream()
+                .anyMatch(authority -> "ROLE_ADMIN".equals(authority.getAuthority()));
     }
 
     private String normalizeReleaseNotes(String releaseNotes) {

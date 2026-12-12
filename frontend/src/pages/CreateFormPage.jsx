@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { getCurrentUser } from '../services/AuthService'
-import { createForm } from '../services/FormService'
+import { createForm, getCreatorFormsByGameId, updateForm } from '../services/FormService'
 import '../styles/Forms.css'
 import { getGames } from '../services/GameService'
 
@@ -73,6 +73,8 @@ function PreviewQuestion({ question, index }) {
 
 export default function CreateFormPage() {
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const requestedGameId = searchParams.get('gameId')
   const user = getCurrentUser()
   const [games, setGames] = useState([])
   const [gameId, setGameId] = useState('')
@@ -82,17 +84,69 @@ export default function CreateFormPage() {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [formId, setFormId] = useState(null)
+  const [loadingExisting, setLoadingExisting] = useState(false)
 
   useEffect(() => {
+    let active = true
     getGames()
       .then((allGames) => {
         const creatorGames = allGames.filter((game) => game.creatorUsername === user?.username)
+        if (!active) return
         setGames(creatorGames)
-        if (creatorGames.length) setGameId(String(creatorGames[0].id))
+        const preferredGame = creatorGames.find((game) => String(game.id) === requestedGameId)
+        if (creatorGames.length) setGameId(String(preferredGame?.id || creatorGames[0].id))
       })
-      .catch((requestError) => setError(requestError.message))
-      .finally(() => setLoading(false))
-  }, [user?.username])
+      .catch((requestError) => {
+        if (active) setError(requestError.message)
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [user?.username, requestedGameId])
+
+  useEffect(() => {
+    let active = true
+    if (!gameId) {
+      setFormId(null)
+      setTitle('')
+      setDescription('')
+      setQuestions([emptyQuestion()])
+      setLoadingExisting(false)
+      return () => { active = false }
+    }
+
+    setLoadingExisting(true)
+    setError('')
+    getCreatorFormsByGameId(gameId)
+      .then((existingForms) => {
+        if (!active) return
+        const existing = existingForms[0]
+        setFormId(existing?.id ?? null)
+        setTitle(existing?.title || '')
+        setDescription(existing?.description || '')
+        setQuestions(existing?.questions?.length
+          ? existing.questions.map((question) => ({
+            id: question.id,
+            questionText: question.questionText,
+            questionType: question.questionType,
+            required: question.required,
+          }))
+          : [emptyQuestion()])
+      })
+      .catch((requestError) => {
+        if (active) setError(requestError.message)
+      })
+      .finally(() => {
+        if (active) setLoadingExisting(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [gameId])
 
   function updateQuestion(index, field, value) {
     setQuestions((current) => current.map((question, questionIndex) => (
@@ -160,11 +214,21 @@ export default function CreateFormPage() {
     }
     setSaving(true)
     try {
-      await createForm(gameId, {
+      const payload = {
         title: title.trim(),
         description: description.trim(),
-        questions: questions.map((question) => ({ ...question, questionText: question.questionText.trim() })),
-      })
+        questions: questions.map((question) => ({
+          ...(formId && question.id ? { id: question.id } : {}),
+          questionText: question.questionText.trim(),
+          questionType: question.questionType,
+          required: question.required,
+        })),
+      }
+      if (formId) {
+        await updateForm(formId, payload)
+      } else {
+        await createForm(gameId, payload)
+      }
       navigate('/catalog')
     } catch (requestError) {
       setError(requestError.message)
@@ -180,8 +244,10 @@ export default function CreateFormPage() {
       <section className="studio-page-heading">
         <div>
           <span className="eyebrow">ESTUDIO DE PLAYTEST</span>
-          <h1>Crear formulario</h1>
-          <p>Diseña preguntas claras para convertir cada sesión en feedback útil.</p>
+          <h1>{formId ? 'Editar Formulario del Prototipo' : 'Crear formulario'}</h1>
+          <p>{formId
+            ? 'Actualiza el formulario existente sin duplicarlo y conserva las respuestas registradas.'
+            : 'Diseña preguntas claras para convertir cada sesión en feedback útil.'}</p>
         </div>
         <span className="studio-step-indicator">CONSTRUCTOR <span>•</span> {questions.length} PREGUNTA{questions.length === 1 ? '' : 'S'}</span>
       </section>
@@ -208,7 +274,13 @@ export default function CreateFormPage() {
                 <div className="studio-field-grid">
                   <div className="studio-field studio-field-wide">
                     <label htmlFor="gameId">Juego <span className="required-mark">*</span></label>
-                    <select id="gameId" value={gameId} onChange={(event) => setGameId(event.target.value)} required>
+                    <select id="gameId" value={gameId} onChange={(event) => {
+                      setGameId(event.target.value)
+                      setFormId(null)
+                      setTitle('')
+                      setDescription('')
+                      setQuestions([emptyQuestion()])
+                    }} required>
                       {games.map((game) => <option key={game.id} value={game.id}>{game.title}</option>)}
                     </select>
                   </div>
@@ -271,11 +343,12 @@ export default function CreateFormPage() {
                   ))}
                 </div>
                 {games.length === 0 && <p className="status-message">Publica un juego antes de crear un formulario.</p>}
+                {loadingExisting && <p className="status-message">Buscando el formulario existente...</p>}
                 {error && <p className="error-message">{error}</p>}
                 <button type="button" className="button secondary add-question-button" onClick={addQuestion}>+ Agregar pregunta</button>
               </section>
-              <button className="button primary full-width studio-submit-button" type="submit" disabled={saving || games.length === 0}>
-                {saving ? 'Guardando...' : 'Crear formulario'}
+              <button className="button primary full-width studio-submit-button" type="submit" disabled={saving || loadingExisting || games.length === 0 || Boolean(error)}>
+                {saving ? 'Guardando...' : formId ? 'Guardar Cambios del Formulario' : 'Crear Formulario'}
               </button>
             </form>
           )}

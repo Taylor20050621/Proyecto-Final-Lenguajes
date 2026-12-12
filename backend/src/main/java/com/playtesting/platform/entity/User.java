@@ -36,6 +36,9 @@ public class User {
     @Column(nullable = false)
     private Integer points = 0;
 
+    @Column(name = "is_active", nullable = false)
+    private boolean active = true;
+
     @Column(name = "created_at", nullable = false)
     private OffsetDateTime createdAt;
 
@@ -92,6 +95,14 @@ public class User {
 
     public void addPoints(int points) {
         this.points = (this.points == null ? 0 : this.points) + points;
+    }
+
+    public boolean isActive() {
+        return active;
+    }
+
+    public void setActive(boolean active) {
+        this.active = active;
     }
 
     public OffsetDateTime getCreatedAt() {

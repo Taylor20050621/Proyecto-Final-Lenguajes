@@ -1,6 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { getMyNotifications, getMyProfile, markNotificationsAsRead } from '../services/AuthService'
+import {
+  getMyNotifications,
+  getMyProfile,
+  markNotificationsAsRead,
+  updateMyAccount,
+  updateMyPassword,
+} from '../services/AuthService'
 import ConfirmDeleteGameModal from '../components/ConfirmDeleteGameModal'
 import UpdateGameVersionModal from '../components/UpdateGameVersionModal'
 import { useToast } from '../contexts/ToastContext'
@@ -21,9 +27,11 @@ const platformLabels = {
 }
 
 const statusLabels = {
+  EN_REVISION: 'En Revisión',
   EN_PLAYTESTING: 'En Playtesting',
   PAUSADO: 'Pausado',
   FINALIZADO: 'Finalizado',
+  RECHAZADO: 'Rechazado',
 }
 
 const kpiIcons = {
@@ -58,6 +66,31 @@ function getCreatorLevel(gameCount) {
 
 function getInitials(username) {
   return (username || '?').trim().charAt(0).toUpperCase()
+}
+
+function PasswordVisibilityButton({ visible, onToggle }) {
+  return (
+    <button
+      type="button"
+      className="profile-password-toggle"
+      onClick={onToggle}
+      aria-label={visible ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+    >
+      {visible ? (
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M3 3l18 18" />
+          <path d="M10.6 10.6a2 2 0 0 0 2.8 2.8" />
+          <path d="M9.9 5.2A10.8 10.8 0 0 1 12 5c5.3 0 9 7 9 7a16 16 0 0 1-3 3.7" />
+          <path d="M6.2 6.2C3.9 7.7 3 12 3 12s3.7 7 9 7a9 9 0 0 0 3-.5" />
+        </svg>
+      ) : (
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+          <circle cx="12" cy="12" r="3" />
+        </svg>
+      )}
+    </button>
+  )
 }
 
 function formatVersion(version) {
@@ -98,6 +131,16 @@ export default function ProfilePage() {
   const [updatingGame, setUpdatingGame] = useState(null)
   const [deletingGame, setDeletingGame] = useState(null)
   const [deletingGameId, setDeletingGameId] = useState(null)
+  const [accountUsername, setAccountUsername] = useState('')
+  const [accountEmail, setAccountEmail] = useState('')
+  const [savingAccount, setSavingAccount] = useState(false)
+  const [currentPassword, setCurrentPassword] = useState('')
+  const [showCurrentPassword, setShowCurrentPassword] = useState(false)
+  const [newPassword, setNewPassword] = useState('')
+  const [showNewPassword, setShowNewPassword] = useState(false)
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false)
+  const [savingPassword, setSavingPassword] = useState(false)
   const navigate = useNavigate()
   const notify = useToast()
 
@@ -109,6 +152,8 @@ export default function ProfilePage() {
         const [profileData, notificationData] = await Promise.all([getMyProfile(), getMyNotifications()])
         if (!active) return
         setProfile(profileData)
+        setAccountUsername(profileData.username)
+        setAccountEmail(profileData.email)
         setNotifications(notificationData)
         if (profileData.role === 'TESTER') {
           markNotificationsAsRead(notificationData)
@@ -146,6 +191,60 @@ export default function ProfilePage() {
       active = false
     }
   }, [])
+
+  async function saveAccount(event) {
+    event.preventDefault()
+    const username = accountUsername.trim()
+    const email = accountEmail.trim()
+    if (username.length < 3 || username.length > 50) {
+      notify('El nombre de usuario debe tener entre 3 y 50 caracteres.')
+      return
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || email.length > 255) {
+      notify('Ingresa un correo electrónico válido de hasta 255 caracteres.')
+      return
+    }
+    setSavingAccount(true)
+    try {
+      const updated = await updateMyAccount(username, email)
+      setProfile((current) => ({ ...current, username: updated.username, email }))
+      setAccountUsername(updated.username)
+      setAccountEmail(email)
+      notify('Los datos de tu cuenta se actualizaron correctamente.')
+    } catch (requestError) {
+      notify(requestError.message)
+    } finally {
+      setSavingAccount(false)
+    }
+  }
+
+  async function savePassword(event) {
+    event.preventDefault()
+    if (newPassword.length < 8 || newPassword.length > 72) {
+      notify('La nueva contraseña debe tener entre 8 y 72 caracteres.')
+      return
+    }
+    if (newPassword !== confirmPassword) {
+      notify('Las nuevas contraseñas no coinciden.')
+      return
+    }
+    if (newPassword === currentPassword) {
+      notify('La nueva contraseña debe ser distinta de la actual.')
+      return
+    }
+    setSavingPassword(true)
+    try {
+      const result = await updateMyPassword(currentPassword, newPassword, confirmPassword)
+      setCurrentPassword('')
+      setNewPassword('')
+      setConfirmPassword('')
+      notify(result.message || 'La contraseña se actualizó correctamente.')
+    } catch (requestError) {
+      notify(requestError.message)
+    } finally {
+      setSavingPassword(false)
+    }
+  }
 
   async function confirmGameDeletion() {
     if (!deletingGame) return
@@ -286,8 +385,10 @@ export default function ProfilePage() {
           <h1>{profile.username}</h1>
           <p className="profile-email">{profile.email}</p>
           <div className="profile-badges">
-            <span className="profile-badge role-badge">{isCreator ? 'CREATOR' : 'TESTER'}</span>
-            <span className="profile-badge level-badge">{isCreator ? creatorLevel : testerLevel}</span>
+            <span className="profile-badge role-badge">{profile.role}</span>
+            {profile.role !== 'ADMIN' && (
+              <span className="profile-badge level-badge">{isCreator ? creatorLevel : testerLevel}</span>
+            )}
           </div>
         </div>
         <nav className="profile-quick-actions" aria-label="Acciones rápidas">
@@ -295,6 +396,11 @@ export default function ProfilePage() {
             <>
               <Link className="button primary profile-primary-action" to="/create-game">+ Publicar Prototipo</Link>
               <Link className="button secondary" to="/creator/metrics">Ver Métricas Globales</Link>
+            </>
+          ) : profile.role === 'ADMIN' ? (
+            <>
+              <Link className="button primary profile-primary-action" to="/admin">Panel Admin</Link>
+              <Link className="button secondary" to="/catalog">Explorar Catálogo</Link>
             </>
           ) : (
             <>
@@ -305,6 +411,60 @@ export default function ProfilePage() {
         </nav>
       </section>
 
+      <section className="profile-account-grid" aria-label="Configuración de cuenta">
+        <form className="profile-account-card" onSubmit={saveAccount}>
+          <div>
+            <span className="eyebrow">CUENTA</span>
+            <h2>Datos de la Cuenta</h2>
+            <p>Actualiza tu nombre de usuario y correo electrónico.</p>
+          </div>
+          <label htmlFor="profile-username">Nombre de usuario</label>
+          <input id="profile-username" autoComplete="username" maxLength={50} value={accountUsername} onChange={(event) => setAccountUsername(event.target.value)} required />
+          <label htmlFor="profile-email">Correo electrónico</label>
+          <input id="profile-email" type="email" autoComplete="email" maxLength={255} value={accountEmail} onChange={(event) => setAccountEmail(event.target.value)} required />
+          <button type="submit" className="button primary" disabled={savingAccount}>
+            {savingAccount ? 'Guardando...' : 'Guardar cambios'}
+          </button>
+        </form>
+
+        <form className="profile-account-card" onSubmit={savePassword}>
+          <div>
+            <span className="eyebrow">SEGURIDAD</span>
+            <h2>Seguridad y Contraseña</h2>
+            <p>Confirma tu contraseña actual antes de elegir una nueva.</p>
+          </div>
+          <label htmlFor="profile-current-password">Ingrese su contraseña actual</label>
+          <div className="profile-password-field">
+            <input id="profile-current-password" type={showCurrentPassword ? 'text' : 'password'} autoComplete="current-password" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} required />
+            <PasswordVisibilityButton visible={showCurrentPassword} onToggle={() => setShowCurrentPassword((current) => !current)} />
+          </div>
+          <label htmlFor="profile-new-password">Ingrese su nueva contraseña</label>
+          <div className="profile-password-field">
+            <input id="profile-new-password" type={showNewPassword ? 'text' : 'password'} autoComplete="new-password" minLength={8} maxLength={72} value={newPassword} onChange={(event) => setNewPassword(event.target.value)} required />
+            <PasswordVisibilityButton visible={showNewPassword} onToggle={() => setShowNewPassword((current) => !current)} />
+          </div>
+          <label htmlFor="profile-confirm-password">Ingrese nuevamente su nueva contraseña</label>
+          <div className="profile-password-field">
+            <input id="profile-confirm-password" type={showConfirmPassword ? 'text' : 'password'} autoComplete="new-password" minLength={8} maxLength={72} value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} required />
+            <PasswordVisibilityButton visible={showConfirmPassword} onToggle={() => setShowConfirmPassword((current) => !current)} />
+          </div>
+          <button type="submit" className="button secondary" disabled={savingPassword}>
+            {savingPassword ? 'Actualizando...' : 'Actualizar contraseña'}
+          </button>
+        </form>
+      </section>
+
+      {profile.role === 'ADMIN' ? (
+        <section className="profile-admin-shortcut" aria-label="Acceso de administración">
+          <div>
+            <span className="eyebrow">GESTIÓN DE LA PLATAFORMA</span>
+            <h2>Panel de Administración</h2>
+            <p>Administra usuarios, prototipos, formularios y evaluaciones desde un solo lugar.</p>
+          </div>
+          <Link className="button primary" to="/admin">Ir al Panel Admin</Link>
+        </section>
+      ) : (
+        <>
       <section className="profile-summary" aria-label="Indicadores del perfil">
         {isCreator ? (
           <>
@@ -390,10 +550,24 @@ export default function ProfilePage() {
                         <span>{platformLabels[game.platform] || game.platform}</span>
                         <span className={`created-game-status status-${(game.status || '').toLowerCase()}`}>{statusLabels[game.status] || game.status}</span>
                       </div>
+                      {game.status === 'EN_REVISION' && (
+                        <p className="created-game-review-message">
+                          En revisión: un administrador está verificando tu prototipo antes de abrirlo al playtesting.
+                        </p>
+                      )}
+                      {game.status === 'RECHAZADO' && (
+                        <div className="created-game-review-rejected">
+                          <strong>Motivo del rechazo:</strong> {game.reviewNotes || 'El administrador no dejó un motivo.'}
+                          <p>Puedes corregir o actualizar la versión del prototipo para enviarlo nuevamente a revisión.</p>
+                        </div>
+                      )}
                     </div>
                     <div className="created-game-actions">
                       <span className="created-game-evaluations">{game.feedbackSummary?.totalResponses ?? '—'} evaluaciones</span>
                       <Link className="created-game-dashboard" to={`/dashboard/${game.id}`}>Ver Dashboard <span aria-hidden="true">→</span></Link>
+                      <Link className="created-game-dashboard" to={`/create-form?gameId=${game.id}`}>
+                        Crear / Editar formulario <span aria-hidden="true">→</span>
+                      </Link>
                       <button
                         type="button"
                         className="button secondary created-game-action-button"
@@ -523,6 +697,8 @@ export default function ProfilePage() {
               </ul>
             )}
           </section>
+        </>
+      )}
         </>
       )}
       {updatingGame && (

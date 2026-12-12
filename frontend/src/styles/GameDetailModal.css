@@ -3,6 +3,9 @@
 .game-detail-content { padding: 26px 30px 30px; }
 .game-detail-content h2 { font-size: clamp(1.6rem, 5vw, 2.2rem); margin: 10px 0; }
 .game-detail-description { color: var(--muted); margin: 0 0 22px; white-space: pre-wrap; }
+.game-review-notice { background: var(--status-warning-bg); border: 1px solid var(--status-warning-border); border-radius: 10px; color: var(--status-warning-text); font-size: .84rem; line-height: 1.5; padding: 11px 13px; }
+.game-review-rejected { background: var(--status-danger-bg); border: 1px solid var(--status-danger-border); border-radius: 10px; color: var(--status-danger-text); font-size: .84rem; line-height: 1.5; padding: 11px 13px; }
+.game-review-rejected strong { color: var(--status-danger-text); }
 .game-detail-list { border-bottom: 1px solid var(--border); border-top: 1px solid var(--border); display: grid; gap: 18px; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; padding: 18px 0; }
 .game-detail-list dt { color: var(--muted); font-size: .72rem; font-weight: 700; text-transform: uppercase; }
 .game-detail-list dd { color: var(--text); margin: 5px 0 0; overflow-wrap: anywhere; }

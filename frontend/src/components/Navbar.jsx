@@ -94,12 +94,23 @@ export default function Navbar() {
         </div>
         {authenticated ? (
           <nav id="primary-navigation" className={`authenticated-nav${menuOpen ? ' nav-open' : ''}`} aria-label="Navegación principal">
-            <Link to="/catalog" onClick={() => setMenuOpen(false)}>{user?.role === 'CREATOR' ? 'Mis Juegos' : 'Explorar Juegos'}</Link>
-            {user?.role === 'CREATOR' && <Link to="/create-game" onClick={() => setMenuOpen(false)}>Publicar Juego</Link>}
-            {user?.role === 'CREATOR' && <Link to="/create-form" onClick={() => setMenuOpen(false)}>Crear Formulario</Link>}
-            {user?.role === 'CREATOR' && <Link to="/creator/metrics" onClick={() => setMenuOpen(false)}>Mis métricas</Link>}
-            <Link to="/leaderboard" onClick={() => setMenuOpen(false)}>Ranking Testers</Link>
-            <Link to="/profile" onClick={() => setMenuOpen(false)}>Mi Perfil</Link>
+            {user?.role === 'ADMIN' ? (
+              <>
+                <Link to="/admin" onClick={() => setMenuOpen(false)}>Panel Admin</Link>
+                <Link to="/catalog" onClick={() => setMenuOpen(false)}>Catálogo / Juegos</Link>
+                <Link to="/leaderboard" onClick={() => setMenuOpen(false)}>Ranking Testers</Link>
+                <Link to="/profile" onClick={() => setMenuOpen(false)}>Mi Perfil</Link>
+              </>
+            ) : (
+              <>
+                <Link to="/catalog" onClick={() => setMenuOpen(false)}>{user?.role === 'CREATOR' ? 'Mis Juegos' : 'Explorar Juegos'}</Link>
+                {user?.role === 'CREATOR' && <Link to="/create-game" onClick={() => setMenuOpen(false)}>Publicar Juego</Link>}
+                {user?.role === 'CREATOR' && <Link to="/create-form" onClick={() => setMenuOpen(false)}>Crear Formulario</Link>}
+                {user?.role === 'CREATOR' && <Link to="/creator/metrics" onClick={() => setMenuOpen(false)}>Mis métricas</Link>}
+                <Link to="/leaderboard" onClick={() => setMenuOpen(false)}>Ranking Testers</Link>
+                <Link to="/profile" onClick={() => setMenuOpen(false)}>Mi Perfil</Link>
+              </>
+            )}
             {user?.role === 'TESTER' && (
               <Link className="notification-badge" to="/profile" onClick={() => setMenuOpen(false)}>
                 Avisos{unreadNotifications.length > 0 ? ` ${unreadNotifications.length}` : ''}

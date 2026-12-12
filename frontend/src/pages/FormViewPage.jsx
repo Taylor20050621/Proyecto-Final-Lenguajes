@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
+import { getCurrentUser } from '../services/AuthService'
 import { getFormByGameId, submitFeedback } from '../services/FormService'
 import { useToast } from '../contexts/ToastContext'
 import '../styles/Forms.css'
@@ -22,6 +23,7 @@ export default function FormViewPage() {
   const [saving, setSaving] = useState(false)
   const [hoveredRatings, setHoveredRatings] = useState({})
   const notify = useToast()
+  const isAdmin = getCurrentUser()?.role === 'ADMIN'
 
   useEffect(() => {
     setLoading(true)
@@ -100,7 +102,9 @@ export default function FormViewPage() {
     try {
       await submitFeedback(form.id, requestAnswers)
       window.dispatchEvent(new Event('user-profile-updated'))
-      notify('Evaluación enviada. ¡Ganaste 50 puntos!')
+      notify(isAdmin
+        ? 'Prueba de revisión registrada correctamente. No se otorgaron puntos.'
+        : 'Evaluación enviada. ¡Ganaste 50 puntos!')
       navigate('/catalog')
     } catch (requestError) {
       setError(requestError.message)

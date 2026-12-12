@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { login } from '../services/AuthService'
+import { getCurrentUser, login } from '../services/AuthService'
 import { isValidEmail } from '../services/validation'
 import '../styles/Forms.css'
 
@@ -43,7 +43,7 @@ export default function LoginPage() {
     setLoading(true)
     try {
       await login(identifier, form.password)
-      navigate('/catalog')
+      navigate(getCurrentUser()?.role === 'ADMIN' ? '/admin' : '/catalog')
     } catch (requestError) {
       setError(requestError.message)
     } finally {

@@ -44,7 +44,7 @@ public class Game {
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
-    private GameStatus status = GameStatus.EN_PLAYTESTING;
+    private GameStatus status = GameStatus.EN_REVISION;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
@@ -58,6 +58,9 @@ public class Game {
 
     @Column(name = "release_notes", columnDefinition = "TEXT")
     private String releaseNotes;
+
+    @Column(name = "review_notes", columnDefinition = "TEXT")
+    private String reviewNotes;
 
     @Column(name = "official_url", length = 500)
     private String officialUrl;
@@ -165,6 +168,14 @@ public class Game {
 
     public void setReleaseNotes(String releaseNotes) {
         this.releaseNotes = releaseNotes;
+    }
+
+    public String getReviewNotes() {
+        return reviewNotes;
+    }
+
+    public void setReviewNotes(String reviewNotes) {
+        this.reviewNotes = reviewNotes;
     }
 
     public String getOfficialUrl() {

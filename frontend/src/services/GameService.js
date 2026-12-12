@@ -1,5 +1,5 @@
 import { getToken } from './AuthService'
-import { API_URL, fetchApi, NETWORK_ERROR_MESSAGE, requestJson } from './apiClient'
+import { API_URL, fetchApi, NETWORK_ERROR_MESSAGE, requestJson, uploadMultipart } from './apiClient'
 
 const PROTOTYPE_EXTENSIONS = new Set(['exe', 'zip', 'rar', '7z', 'apk', 'pdf'])
 
@@ -57,18 +57,17 @@ export function getGameById(id) {
   return requestJson(`${API_URL}/api/games/${id}`, {}, 'No se pudo cargar el juego.')
 }
 
-export function updateGameFile(id, version, file, releaseNotes = null, coverImage = null) {
+export function updateGameFile(id, version, file, releaseNotes = null, coverImage = null, onUploadProgress) {
   const formData = new FormData()
   formData.append('version', version)
   if (file) formData.append('file', file)
   if (releaseNotes !== null) formData.append('releaseNotes', releaseNotes)
   if (coverImage) formData.append('coverImage', coverImage)
-  return requestJson(`${API_URL}/api/games/${id}/update-file`, {
+  return uploadMultipart(`${API_URL}/api/games/${id}/update-file`, {
     method: 'PUT',
     headers: authHeaders(),
     body: formData,
-    isMultipart: true,
-  }, 'No se pudo actualizar la versión.')
+  }, onUploadProgress, 'No se pudo actualizar la versión.')
 }
 
 export function deleteGame(id) {
@@ -103,7 +102,7 @@ export async function downloadGame(id, game = {}) {
   }
 }
 
-export function createGame({ title, description, genre, platform, file, coverImage, releaseNotes }) {
+export function createGame({ title, description, genre, platform, file, coverImage, releaseNotes, onUploadProgress }) {
   const formData = new FormData()
   formData.append(
     'game',
@@ -114,12 +113,11 @@ export function createGame({ title, description, genre, platform, file, coverIma
   formData.append('file', file)
   if (coverImage) formData.append('coverImage', coverImage)
 
-  return requestJson(`${API_URL}/api/games`, {
+  return uploadMultipart(`${API_URL}/api/games`, {
     method: 'POST',
     headers: authHeaders(),
     body: formData,
-    isMultipart: true,
-  }, 'No se pudo publicar el juego.')
+  }, onUploadProgress, 'No se pudo publicar el juego.')
 }
 
 export function updateGameStatus(id, status, officialUrl) {

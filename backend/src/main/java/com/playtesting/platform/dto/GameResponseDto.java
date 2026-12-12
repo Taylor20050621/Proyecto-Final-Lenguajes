@@ -20,7 +20,31 @@ public record GameResponseDto(
         OffsetDateTime createdAt,
         boolean alreadyEvaluatedCurrentVersion,
         String fileExtension,
-        String fileSizeFormatted) {
+        String fileSizeFormatted,
+        String reviewNotes) {
+
+    public GameResponseDto(
+            Long id,
+            String title,
+            String description,
+            String genre,
+            String version,
+            Platform platform,
+            GameStatus status,
+            String filePathOrUrl,
+            boolean hasCoverImage,
+            String releaseNotes,
+            String officialUrl,
+            String creatorUsername,
+            OffsetDateTime createdAt,
+            boolean alreadyEvaluatedCurrentVersion,
+            String fileExtension,
+            String fileSizeFormatted) {
+        this(
+                id, title, description, genre, version, platform, status, filePathOrUrl, hasCoverImage,
+                releaseNotes, officialUrl, creatorUsername, createdAt, alreadyEvaluatedCurrentVersion,
+                fileExtension, fileSizeFormatted, null);
+    }
 
     public GameResponseDto(
             Long id,

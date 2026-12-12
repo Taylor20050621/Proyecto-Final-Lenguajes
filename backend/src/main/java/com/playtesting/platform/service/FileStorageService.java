@@ -21,7 +21,7 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 public class FileStorageService {
 
-    private static final long MAX_PROTOTYPE_SIZE = 4L * 1024 * 1024 * 1024;
+    private static final long MAX_PROTOTYPE_SIZE = 5L * 1024 * 1024 * 1024;
     private static final long MAX_COVER_SIZE = 10L * 1024 * 1024;
     private static final java.util.Set<String> PROTOTYPE_EXTENSIONS =
             java.util.Set.of(".exe", ".zip", ".rar", ".7z", ".apk", ".pdf");
@@ -67,7 +67,7 @@ public class FileStorageService {
         }
         if (file.getSize() > MAX_PROTOTYPE_SIZE) {
             throw new ResponseStatusException(
-                    HttpStatus.PAYLOAD_TOO_LARGE, "El archivo es muy pesado. El tamaño máximo permitido es de 4 GB.");
+                    HttpStatus.PAYLOAD_TOO_LARGE, "El archivo del prototipo no puede superar los 5 GB.");
         }
 
         String extension = getExtension(file.getOriginalFilename());

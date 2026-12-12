@@ -20,7 +20,15 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     boolean existsByEmailIgnoreCase(String email);
 
+    List<User> findAllByOrderByCreatedAtDesc();
+
     List<User> findTop10ByRoleOrderByPointsDescIdAsc(Role role);
+
+    List<User> findAllByRoleAndActiveTrueOrderByPointsDescIdAsc(Role role);
+
+    long countByRole(Role role);
+
+    long countByRoleAndActiveTrue(Role role);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select user from User user where user.id = :userId")

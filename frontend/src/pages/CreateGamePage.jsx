@@ -20,7 +20,9 @@ function formatFileSize(bytes) {
   if (bytes < 1024) return `${bytes} B`
   const sizeKb = bytes / 1024
   if (sizeKb < 1024) return `${sizeKb.toFixed(1).replace(/\.0$/, '')} KB`
-  return `${(sizeKb / 1024).toFixed(1).replace(/\.0$/, '')} MB`
+  const sizeMb = sizeKb / 1024
+  if (sizeMb < 1024) return `${sizeMb.toFixed(1).replace(/\.0$/, '')} MB`
+  return `${(sizeMb / 1024).toFixed(1).replace(/\.0$/, '')} GB`
 }
 
 function getDisplayName(value, fallback) {
@@ -80,6 +82,7 @@ export default function CreateGamePage() {
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
   const [loading, setLoading] = useState(false)
+  const [uploadProgress, setUploadProgress] = useState(null)
   const [coverPreviewUrl, setCoverPreviewUrl] = useState('')
 
   useEffect(() => {
@@ -164,8 +167,18 @@ export default function CreateGamePage() {
     }
 
     setLoading(true)
+    setUploadProgress(0)
     try {
-      await createGame({ ...form, title, description, genre, releaseNotes, file, coverImage })
+      await createGame({
+        ...form,
+        title,
+        description,
+        genre,
+        releaseNotes,
+        file,
+        coverImage,
+        onUploadProgress: setUploadProgress,
+      })
       setSuccess('El juego se publicó correctamente.')
       setForm({ title: '', description: '', genre: '', platform: 'PC', releaseNotes: '' })
       setFile(null)
@@ -175,6 +188,7 @@ export default function CreateGamePage() {
       setError(requestError.message)
     } finally {
       setLoading(false)
+      setUploadProgress(null)
     }
   }
 
@@ -245,7 +259,7 @@ export default function CreateGamePage() {
                   file={file}
                   onFileChange={selectPrototypeFile}
                   onDrop={(event) => handleDrop(event, selectPrototypeFile)}
-                  description="Formatos permitidos: .EXE, .ZIP, .RAR, .7Z, .APK o .PDF · Máximo 4 GB"
+                  description="Formatos permitidos: .EXE, .ZIP, .RAR, .7Z, .APK o .PDF · Máximo 5 GB"
                 />
                 <p className="file-hint">El archivo se entregará a los testers cuando descarguen tu prototipo.</p>
               </div>
@@ -265,8 +279,14 @@ export default function CreateGamePage() {
             </section>
             {error && <p className="error-message">{error}</p>}
             {success && <p className="success-message">{success}</p>}
+            {loading && uploadProgress !== null && (
+              <div className="upload-progress-status" role="status" aria-live="polite">
+                <span>{uploadProgress === 100 ? 'Procesando en servidor...' : `Subiendo prototipo... ${uploadProgress}%`}</span>
+                <progress value={uploadProgress} max="100" aria-label="Progreso de subida del prototipo" />
+              </div>
+            )}
             <button className="button primary full-width studio-submit-button" type="submit" disabled={loading}>
-              {loading ? 'Publicando...' : 'Publicar prototipo'}
+              {loading ? (uploadProgress === 100 ? 'Procesando...' : 'Subiendo...') : 'Publicar prototipo'}
             </button>
           </form>
           {success && (

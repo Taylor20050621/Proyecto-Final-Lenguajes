@@ -4,6 +4,9 @@
 .profile-identity { min-width: 0; }
 .profile-identity h1 { font-size: clamp(1.8rem, 4vw, 2.8rem); margin: 7px 0 4px; overflow-wrap: anywhere; }
 .profile-email { font-size: .9rem; margin: 0; overflow-wrap: anywhere; }
+.profile-admin-shortcut { align-items: center; background: linear-gradient(120deg, rgba(var(--accent-rgb), .12), var(--surface-card) 74%); border: 1px solid rgba(var(--accent-rgb), .3); border-radius: 16px; display: flex; flex-wrap: wrap; gap: 18px; justify-content: space-between; margin: 0 0 32px; padding: 21px; }
+.profile-admin-shortcut h2 { color: var(--color-secundario); font-size: 1.18rem; margin: 5px 0; }
+.profile-admin-shortcut p { color: var(--muted); font-size: .82rem; margin: 0; }
 .profile-badges { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 13px; }
 .profile-badge { border-radius: 999px; font-size: .7rem; font-weight: 800; letter-spacing: .06em; padding: 6px 10px; }
 .role-badge { background: rgba(var(--status-accent-rgb), .17); border: 1px solid rgba(var(--status-accent-rgb), .5); color: var(--status-accent-text); }
@@ -12,6 +15,19 @@
 .profile-quick-actions .button { font-size: .84rem; padding: 11px 17px; }
 .profile-quick-actions .profile-primary-action { box-shadow: 0 8px 24px rgba(var(--accent-rgb), .28); }
 .profile-summary { display: grid; gap: 16px; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 42px; }
+.profile-account-grid { display: grid; gap: 18px; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0 0 32px; }
+.profile-account-card { background: var(--surface-card); border: 1px solid var(--border); border-radius: 16px; display: grid; gap: 10px; min-width: 0; padding: 21px; }
+.profile-account-card h2 { color: var(--color-secundario); font-size: 1.15rem; margin: 5px 0; }
+.profile-account-card p { color: var(--muted); font-size: .82rem; line-height: 1.45; margin: 0 0 5px; }
+.profile-account-card label { color: var(--color-secundario); font-size: .78rem; font-weight: 700; }
+.profile-account-card input { background: var(--color-principal); border: 1px solid var(--border); border-radius: 9px; color: var(--color-secundario); font: inherit; min-height: 43px; min-width: 0; padding: 10px 12px; width: 100%; }
+.profile-password-field { min-width: 0; position: relative; width: 100%; }
+.profile-password-field input { padding-right: 48px; }
+.profile-password-toggle { align-items: center; background: transparent; border: 0; color: var(--muted); cursor: pointer; display: flex; justify-content: center; min-height: 36px; min-width: 36px; padding: 8px; position: absolute; right: 4px; top: 50%; transform: translateY(-50%); transition: color .2s ease; }
+.profile-password-toggle:hover { color: var(--color-secundario); }
+.profile-password-toggle:focus-visible { border-radius: 6px; outline: 2px solid var(--color-acento); outline-offset: 1px; }
+.profile-account-card .button { justify-self: start; margin-top: 7px; }
+.profile-account-card .button:disabled { cursor: wait; opacity: .65; }
 .profile-summary .kpi-card { background: linear-gradient(145deg, rgba(var(--accent-rgb), .12), var(--surface-card) 64%); border: 1px solid rgba(var(--accent-rgb), .27); border-radius: 18px; box-shadow: 0 14px 36px rgba(0, 0, 0, .2); min-width: 0; padding: 21px 22px; }
 .profile-kpi-top { align-items: center; display: flex; gap: 10px; }
 .profile-kpi-top > span:last-child { color: rgba(var(--secondary-rgb), .78); font-size: .78rem; font-weight: 700; }
@@ -47,6 +63,8 @@
 .created-game-tags > span { color: rgba(var(--secondary-rgb), .64); font-size: .7rem; }
 .created-game-tags .created-game-status { border: 1px solid transparent; border-radius: 999px; font-size: .64rem; font-weight: 750; padding: 3px 8px; }
 .created-game-status.status-en_playtesting { background: rgba(var(--status-positive-rgb), .1); border-color: rgba(var(--status-positive-rgb), .24); color: var(--status-positive-text); }
+.created-game-status.status-en_revision { background: var(--status-warning-bg); border-color: var(--status-warning-border); color: var(--status-warning-text); }
+.created-game-status.status-rechazado { background: var(--status-danger-bg); border-color: var(--status-danger-border); color: var(--status-danger-text); }
 .created-game-status.status-pausado { background: rgba(var(--status-warning-rgb), .1); border-color: rgba(var(--status-warning-rgb), .24); color: var(--status-warning-text); }
 .created-game-status.status-finalizado { background: rgba(var(--secondary-rgb), .07); border-color: rgba(var(--secondary-rgb), .15); color: rgba(var(--secondary-rgb), .7); }
 .created-game-actions { align-items: flex-end; display: flex; flex-direction: column; gap: 6px; }
@@ -55,6 +73,11 @@
 .created-game-dashboard:hover { color: var(--color-secundario); }
 .created-game-action-button { font-size: .68rem; padding: 7px 10px; }
 .created-game-actions .delete-game-button { white-space: nowrap; }
+.created-game-review-message, .created-game-review-rejected { border-radius: 9px; font-size: .74rem; line-height: 1.45; margin: 9px 0 0; overflow-wrap: anywhere; padding: 9px 11px; }
+.created-game-review-message { background: var(--status-warning-bg); border: 1px solid var(--status-warning-border); color: var(--status-warning-text); }
+.created-game-review-rejected { background: var(--status-danger-bg); border: 1px solid var(--status-danger-border); color: var(--status-danger-text); }
+.created-game-review-rejected strong { color: var(--status-danger-text); }
+.created-game-review-rejected p { color: var(--status-danger-text); margin: 5px 0 0; }
 .achievement-section h2 { margin-bottom: 0; }
 .achievement-grid { display: grid; gap: 13px; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 16px; }
 .achievement-card { align-items: flex-start; background: var(--surface-card); border: 1px solid rgba(var(--secondary-rgb), .1); border-radius: 14px; display: flex; gap: 13px; min-width: 0; padding: 17px; }
@@ -90,10 +113,13 @@
   .profile-hero { grid-template-columns: auto minmax(0, 1fr); }
   .profile-quick-actions { align-items: stretch; flex-direction: row; flex-wrap: wrap; grid-column: 1 / -1; min-width: 0; }
   .profile-summary { gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .profile-account-grid { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 600px) {
   .profile-hero { gap: 16px; grid-template-columns: 1fr; justify-items: center; padding: 21px; text-align: center; }
+  .profile-admin-shortcut { align-items: stretch; flex-direction: column; }
+  .profile-admin-shortcut .button { width: 100%; }
   .profile-identity { width: 100%; }
   .profile-avatar { border-radius: 15px 15px 20px 20px; flex-basis: 68px; font-size: 1.9rem; height: 68px; }
   .profile-quick-actions { align-items: stretch; flex-direction: column; grid-column: auto; width: 100%; }

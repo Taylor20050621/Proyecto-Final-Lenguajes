@@ -353,6 +353,23 @@ p {
   padding: 18px;
 }
 
+.upload-progress-status {
+  color: var(--color-secundario);
+  display: grid;
+  font-size: .84rem;
+  gap: 7px;
+  margin: 10px 0;
+}
+
+.upload-progress-status progress {
+  accent-color: var(--color-acento);
+  border: 0;
+  border-radius: 999px;
+  height: 8px;
+  overflow: hidden;
+  width: 100%;
+}
+
 @media (max-width: 600px) {
   .app-main {
     padding: 1rem;

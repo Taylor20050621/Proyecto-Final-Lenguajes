@@ -52,14 +52,18 @@ public class FeedbackService {
     public FeedbackResponseDto submit(SubmitFeedbackRequestDto request, String username) {
         User tester = userRepository.findByUsernameIgnoreCase(username)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "No se encontró el usuario."));
-        if (tester.getRole() != Role.TESTER) {
+        boolean administratorReview = tester.getRole() == Role.ADMIN;
+        if (tester.getRole() != Role.TESTER && !administratorReview) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Solo los testers pueden enviar evaluaciones.");
         }
         userRepository.findByIdForUpdate(tester.getId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "No se encontró el usuario."));
 
         Form form = formService.findActiveEntity(request.formId());
-        if (form.getGame().getStatus() != GameStatus.EN_PLAYTESTING) {
+        boolean allowedStatus = administratorReview
+                ? form.getGame().getStatus() == GameStatus.EN_REVISION
+                : form.getGame().getStatus() == GameStatus.EN_PLAYTESTING;
+        if (!allowedStatus) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT, "Este juego no está recibiendo evaluaciones en este momento.");
         }
@@ -97,8 +101,10 @@ public class FeedbackService {
             response.addAnswer(answer);
         }
         FeedbackResponseDto feedback = toResponse(responseRepository.save(response));
-        tester.addPoints(50);
-        userRepository.save(tester);
+        if (!administratorReview) {
+            tester.addPoints(50);
+            userRepository.save(tester);
+        }
         return feedback;
     }
 
